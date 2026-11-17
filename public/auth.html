@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="Reliance Dialysis Center Inc. secure patient, staff and administrator sign in." />
+  <title>Log In | Reliance Dialysis Center Inc.</title>
+  <link rel="icon" href="/assets/logos/reliance-mark.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/css/base.css" />
+  <link rel="stylesheet" href="/css/auth.css" />
+</head>
+<body>
+  <main class="auth-page">
+    <section class="auth-visual" aria-label="Reliance Dialysis Center">
+      <a class="auth-brand" href="/public/index.html" aria-label="Back to Reliance Dialysis Center home"><img src="/assets/images/reliance-logo.png" alt="Reliance Dialysis Center Inc." /></a>
+      <img src="/assets/images/hero-care-team.png" alt="" aria-hidden="true" />
+      <div class="auth-visual-content">
+        <p class="eyebrow">Secure Supabase Auth</p>
+        <h1>Your kidney health deserves proper care and attention.</h1>
+        <p>Sign in to track appointments, submit documents, and view released dialysis records. Staff and administrator accounts are redirected by protected role records.</p>
+      </div>
+    </section>
+
+    <section class="auth-panel">
+      <div class="auth-card" id="auth-card">
+        <a href="/public/index.html" aria-label="Reliance Dialysis Center Inc. home"><img class="auth-logo" src="/assets/images/reliance-logo.png" alt="Reliance Dialysis Center Inc." /></a>
+        <div id="auth-root">
+          <div class="state-card state-loading"><span class="spinner"></span><h3>Loading secure sign-in…</h3><p>Connecting to Supabase Auth.</p></div>
+        </div>
+        <a class="auth-back" href="/public/index.html">← Back to Home</a>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="/js/public/auth.js"></script>
+</body>
+</html>
