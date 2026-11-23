@@ -144,14 +144,14 @@ function registerPersonalView(page = 1) {
     ${registerSteps(1)}
     <form class="auth-form reg-form" id="register-personal-form" novalidate>
       <div class="reg-page" data-reg-page="1"${page === 2 ? ' hidden' : ''}>
-        <p class="reg-step-title">Personal information <span>Part 1 of 2 · Your details</span></p>
+        <p class="reg-step-title">Step 1: Personal information <span>Part 1 of 2 · Your details</span></p>
         ${identity}
-        <div class="auth-actions"><button class="btn btn-primary" type="button" data-reg-next>Next</button></div>
+        <div class="auth-actions"><button class="btn btn-primary" type="button" data-reg-next>Continue</button></div>
       </div>
       <div class="reg-page" data-reg-page="2"${page === 2 ? '' : ' hidden'}>
-        <p class="reg-step-title">Personal information <span>Part 2 of 2 · Address and emergency contact</span></p>
+        <p class="reg-step-title">Step 1: Personal information <span>Part 2 of 2 · Address and emergency contact</span></p>
         ${contact}
-        <div class="auth-actions"><button class="btn btn-secondary" type="button" data-reg-back>Back</button><button class="btn btn-primary" type="submit">Continue to account</button></div>
+        <div class="auth-actions"><button class="btn btn-secondary" type="button" data-reg-back>Back</button><button class="btn btn-primary" type="submit">Continue</button></div>
       </div>
     </form>
     <div class="auth-links"><span>Already registered?</span><a href="${loginHref}">Log in</a></div>`;
@@ -188,7 +188,7 @@ function registerAccountView() {
     ${registerHeading()}
     ${registerSteps(2)}
     <form class="auth-form" id="register-form" novalidate>
-      <p class="reg-step-title">Account <span>Email and password for signing in</span></p>
+      <p class="reg-step-title">Step 2: Account <span>Email and password for signing in</span></p>
       ${inputField({ name: 'email', label: 'Email', type: 'email', required: true, autocomplete: 'email', placeholder: 'you@example.com' })}
       ${passwordField({ name: 'password', label: 'Password', autocomplete: 'new-password' })}
       ${passwordField({ name: 'confirm_password', label: 'Confirm password', autocomplete: 'new-password' })}
