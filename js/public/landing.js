@@ -13,7 +13,7 @@ links?.querySelectorAll('a').forEach((link) => link.addEventListener('click', ()
   toggle.setAttribute('aria-expanded', 'false');
 }));
 
-const sections = ['home', 'about', 'mission-vision', 'services', 'how-to-book'];
+const sections = ['home', 'about', 'services'];
 const observer = new IntersectionObserver((entries) => {
   for (const entry of entries) {
     if (!entry.isIntersecting) continue;
