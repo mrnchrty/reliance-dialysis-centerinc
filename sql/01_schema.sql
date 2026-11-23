@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS public.patients (
   date_of_birth date,
   sex text,
   sex_other text,
+  civil_status text,
   address text,
   contact_number text,
   emergency_contact_name text,

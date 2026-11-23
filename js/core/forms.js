@@ -6,10 +6,12 @@ export const WEEKDAY_NAMES = {
   1: 'Monday', 2: 'Tuesday', 3: 'Wednesday', 4: 'Thursday', 5: 'Friday', 6: 'Saturday', 7: 'Sunday'
 };
 
+export const CIVIL_STATUS_OPTIONS = ['Single', 'Married', 'Widowed', 'Separated', 'Divorced'];
+
 export const PERSONAL_LABELS = {
-  full_name: 'Full name', date_of_birth: 'Date of birth', sex: 'Sex', address: 'Address',
-  contact_number: 'Contact number', emergency_contact_name: 'Emergency contact name',
-  emergency_contact_number: 'Emergency contact number'
+  full_name: 'Full name', sex: 'Gender', date_of_birth: 'Birthdate', civil_status: 'Civil status',
+  contact_number: 'Contact number', address: 'Home address',
+  emergency_contact_name: 'Emergency contact name', emergency_contact_number: 'Emergency contact number'
 };
 
 export const MEDICAL_LABELS = {
@@ -68,51 +70,70 @@ export function bindOtherFields(root) {
     trigger.addEventListener('change', sync);
     sync();
   }
+  bindAgeField(root);
+}
+
+// Whole years between a birthdate (YYYY-MM-DD) and today in Manila. Returns '' when unknown or in the future.
+export function ageFromBirthdate(iso, today = manilaTodayISO()) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+  if (!match) return '';
+  const [birthYear, birthMonth, birthDay] = match.slice(1).map(Number);
+  const [nowYear, nowMonth, nowDay] = String(today).split('-').map(Number);
+  if (!nowYear) return '';
+  let years = nowYear - birthYear;
+  if (nowMonth < birthMonth || (nowMonth === birthMonth && nowDay < birthDay)) years -= 1;
+  return years < 0 ? '' : String(years);
+}
+
+// The personal details shared by sign-up and the profile form, in the order: name, gender, age, birthdate,
+// civil status, contact number, home address. Age is calculated from the birthdate and is never saved on its own.
+function personalDetailFields(patient = {}) {
+  const sex = patient.sex || '';
+  const civil = patient.civil_status || '';
+  return `${inputField({ name: 'full_name', label: 'Full name', value: patient.full_name || '', required: true, placeholder: 'As written on your identification', autocomplete: 'name', className: 'span-2' })}
+    <div class="form-field">
+      <label for="field-sex">Gender <span class="required" title="Required">*</span></label>
+      <select id="field-sex" name="sex" required data-other-trigger="sex_other" data-other-value="Other">
+        <option value="" disabled${!sex ? ' selected' : ''}>${SELECT_PLACEHOLDER}</option>
+        ${['Female', 'Male', 'Prefer not to say', 'Other'].map((v) => `<option value="${esc(v)}"${sex === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}
+      </select><small class="field-error" aria-live="polite"></small>
+    </div>
+    ${otherTextField({ name: 'sex_other', label: 'Specify gender', value: patient.sex_other || '' })}
+    ${inputField({ name: 'age', label: 'Age', value: ageFromBirthdate(patient.date_of_birth), attrs: 'readonly', hint: 'Calculated from your birthdate.' })}
+    ${inputField({ name: 'date_of_birth', label: 'Birthdate', type: 'date', value: patient.date_of_birth || '', required: true, max: manilaTodayISO() })}
+    <div class="form-field">
+      <label for="field-civil_status">Civil status <span class="required" title="Required">*</span></label>
+      <select id="field-civil_status" name="civil_status" required>
+        <option value="" disabled${!civil ? ' selected' : ''}>${SELECT_PLACEHOLDER}</option>
+        ${CIVIL_STATUS_OPTIONS.map((v) => `<option value="${esc(v)}"${civil === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}
+      </select><small class="field-error" aria-live="polite"></small>
+    </div>
+    ${inputField({ name: 'contact_number', label: 'Contact number', value: patient.contact_number || '', required: true, placeholder: 'Phone or mobile number', autocomplete: 'tel' })}
+    ${textareaField({ name: 'address', label: 'Home address', value: patient.address || '', required: true, placeholder: 'House / street, barangay, city, province', rows: 2, className: 'span-2' })}`;
+}
+
+// Sign-up step 1: personal details only. Emergency contact is collected later in the profile.
+export function personalSignupFields(patient = {}) {
+  return `<div class="form-grid">${personalDetailFields(patient)}</div>`;
 }
 
 export function personalProfileFields(patient = {}, { includeEmail = true } = {}) {
-  const sex = patient.sex || '';
   return `<div class="form-grid">
     ${includeEmail ? inputField({ name: 'email', label: 'Account email', value: patient.email || '', required: false, attrs: 'readonly', hint: 'Account email is managed through Supabase Auth.' }) : ''}
-    ${inputField({ name: 'full_name', label: 'Full name', value: patient.full_name || '', required: true, placeholder: 'As written on your identification', autocomplete: 'name' })}
-    ${inputField({ name: 'date_of_birth', label: 'Date of birth', type: 'date', value: patient.date_of_birth || '', required: true, max: manilaTodayISO() })}
-    <div class="form-field">
-      <label for="field-sex">Sex <span class="required" title="Required">*</span></label>
-      <select id="field-sex" name="sex" required data-other-trigger="sex_other" data-other-value="Other">
-        <option value="" disabled${!sex ? ' selected' : ''}>${SELECT_PLACEHOLDER}</option>
-        ${['Female', 'Male', 'Prefer not to say', 'Other'].map((v) => `<option value="${esc(v)}"${sex === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}
-      </select><small class="field-error" aria-live="polite"></small>
-    </div>
-    ${otherTextField({ name: 'sex_other', label: 'Specify sex', value: patient.sex_other || '' })}
-    ${inputField({ name: 'contact_number', label: 'Contact number', value: patient.contact_number || '', required: true, placeholder: 'Phone or mobile number', autocomplete: 'tel' })}
-    ${textareaField({ name: 'address', label: 'Address', value: patient.address || '', required: true, placeholder: 'House / street, barangay, city, province', rows: 3 })}
+    ${personalDetailFields(patient)}
     ${inputField({ name: 'emergency_contact_name', label: 'Emergency contact name', value: patient.emergency_contact_name || '', required: true })}
     ${inputField({ name: 'emergency_contact_number', label: 'Emergency contact number', value: patient.emergency_contact_number || '', required: true, autocomplete: 'tel' })}
   </div>`;
 }
 
-// Sign-up wizard: the same personal fields split into two short pages.
-export function personalSignupPages(patient = {}) {
-  const sex = patient.sex || '';
-  const identity = `<div class="form-grid">
-    ${inputField({ name: 'full_name', label: 'Full name', value: patient.full_name || '', required: true, placeholder: 'As written on your identification', autocomplete: 'name', className: 'span-2' })}
-    ${inputField({ name: 'date_of_birth', label: 'Date of birth', type: 'date', value: patient.date_of_birth || '', required: true, max: manilaTodayISO() })}
-    <div class="form-field">
-      <label for="field-sex">Sex <span class="required" title="Required">*</span></label>
-      <select id="field-sex" name="sex" required data-other-trigger="sex_other" data-other-value="Other">
-        <option value="" disabled${!sex ? ' selected' : ''}>${SELECT_PLACEHOLDER}</option>
-        ${['Female', 'Male', 'Prefer not to say', 'Other'].map((v) => `<option value="${esc(v)}"${sex === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}
-      </select><small class="field-error" aria-live="polite"></small>
-    </div>
-    ${otherTextField({ name: 'sex_other', label: 'Specify sex', value: patient.sex_other || '' })}
-    ${inputField({ name: 'contact_number', label: 'Contact number', value: patient.contact_number || '', required: true, placeholder: 'Phone or mobile number', autocomplete: 'tel', className: 'span-2' })}
-  </div>`;
-  const contact = `<div class="form-grid">
-    ${textareaField({ name: 'address', label: 'Address', value: patient.address || '', required: true, placeholder: 'House / street, barangay, city, province', rows: 2, className: 'span-2' })}
-    ${inputField({ name: 'emergency_contact_name', label: 'Emergency contact name', value: patient.emergency_contact_name || '', required: true })}
-    ${inputField({ name: 'emergency_contact_number', label: 'Emergency contact number', value: patient.emergency_contact_number || '', required: true, autocomplete: 'tel' })}
-  </div>`;
-  return { identity, contact };
+// Keeps the Age box in step with the birthdate.
+export function bindAgeField(root) {
+  const dob = root.querySelector('[name="date_of_birth"]');
+  const age = root.querySelector('[name="age"]');
+  if (!dob || !age) return;
+  const update = () => { age.value = ageFromBirthdate(dob.value); };
+  dob.addEventListener('input', update);
+  dob.addEventListener('change', update);
 }
 
 export function medicalProfileFields(profile = {}, config = {}) {
@@ -183,7 +204,7 @@ export function missingPersonalFields(patient = {}) {
   for (const [key, label] of Object.entries(PERSONAL_LABELS)) {
     if (!String(patient[key] ?? '').trim()) missing.push(label);
   }
-  if (patient.sex === 'Other' && !String(patient.sex_other || '').trim()) missing.push('Specify sex');
+  if (patient.sex === 'Other' && !String(patient.sex_other || '').trim()) missing.push('Specify gender');
   return missing;
 }
 
@@ -201,16 +222,21 @@ export function missingMedicalFields(profile = {}) {
 export function readPersonalForm(form) {
   const data = formData(form);
   const sexOther = String(data.sex_other || '').trim();
-  return {
+  const values = {
     full_name: String(data.full_name || '').trim(),
     date_of_birth: data.date_of_birth || null,
     sex: String(data.sex || '').trim(),
     sex_other: data.sex === 'Other' ? sexOther : null,
+    civil_status: String(data.civil_status || '').trim() || null,
     address: String(data.address || '').trim(),
-    contact_number: String(data.contact_number || '').trim(),
-    emergency_contact_name: String(data.emergency_contact_name || '').trim(),
-    emergency_contact_number: String(data.emergency_contact_number || '').trim()
+    contact_number: String(data.contact_number || '').trim()
   };
+  // Sign-up does not show emergency contact fields, so do not write blanks over saved values.
+  if (form.querySelector('[name="emergency_contact_name"]')) {
+    values.emergency_contact_name = String(data.emergency_contact_name || '').trim();
+    values.emergency_contact_number = String(data.emergency_contact_number || '').trim();
+  }
+  return values;
 }
 
 export function readMedicalForm(form) {

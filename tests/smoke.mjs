@@ -62,7 +62,7 @@ const tableCount = (schema.match(/^CREATE TABLE IF NOT EXISTS public\./gm) || []
 assert(tableCount === 10, `Expected exactly 10 custom tables in sql/01_schema.sql, found ${tableCount}`);
 
 const migrations = walk('sql/migrations').filter((f) => f.endsWith('.sql')).sort();
-assert(migrations.length === 7, `Expected 7 ordered migration files, found ${migrations.length}`);
+assert(migrations.length === 8, `Expected 8 ordered migration files, found ${migrations.length}`);
 
 const jsFiles = [
   ...walk('js').filter((f) => f.endsWith('.js')),

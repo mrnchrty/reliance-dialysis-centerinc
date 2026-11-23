@@ -1,6 +1,6 @@
 // Public Supabase Auth: login, patient registration, forgot and reset password.
 import { $, $$, esc, inputField, textareaField } from '../core/dom.js';
-import { personalSignupPages, readPersonalForm, bindOtherFields, savePersonalProfile } from '../core/forms.js';
+import { personalSignupFields, readPersonalForm, bindOtherFields, savePersonalProfile } from '../core/forms.js';
 import { getSupabase, getSession } from '../core/supabase.js';
 import {
   registerPatient, signIn, sendPasswordReset, updatePassword,
@@ -135,48 +135,24 @@ function registerHeading() {
     <p class="auth-sub">Complete the steps in order: personal information, account creation, then medical information inside your patient account.</p>`;
 }
 
-function registerPersonalView(page = 1) {
+function registerPersonalView() {
   document.body.classList.add('auth-register');
-  const { identity, contact } = personalSignupPages(registerPersonal || {});
   const loginHref = `/public/auth.html?mode=login${redirect ? `&redirect=${encodeURIComponent(redirect)}` : ''}`;
   root.innerHTML = `
     ${registerHeading()}
     ${registerSteps(1)}
     <form class="auth-form reg-form" id="register-personal-form" novalidate>
-      <div class="reg-page" data-reg-page="1"${page === 2 ? ' hidden' : ''}>
-        <p class="reg-step-title">Step 1: Personal information <span>Part 1 of 2 · Your details</span></p>
-        ${identity}
-        <div class="auth-actions"><button class="btn btn-primary" type="button" data-reg-next>Continue</button></div>
-      </div>
-      <div class="reg-page" data-reg-page="2"${page === 2 ? '' : ' hidden'}>
-        <p class="reg-step-title">Step 1: Personal information <span>Part 2 of 2 · Address and emergency contact</span></p>
-        ${contact}
-        <div class="auth-actions"><button class="btn btn-secondary" type="button" data-reg-back>Back</button><button class="btn btn-primary" type="submit">Continue</button></div>
-      </div>
+      <p class="reg-step-title">Step 1: Personal information</p>
+      ${personalSignupFields(registerPersonal || {})}
+      <div class="auth-actions"><button class="btn btn-primary" type="submit">Continue</button></div>
     </form>
     <div class="auth-links"><span>Already registered?</span><a href="${loginHref}">Log in</a></div>`;
   bindOtherFields(root);
 
   const form = $('#register-personal-form', root);
-  const pageEl = (n) => $(`[data-reg-page="${n}"]`, form);
-  const showPage = (n) => {
-    pageEl(1).hidden = n !== 1;
-    pageEl(2).hidden = n !== 2;
-    $(`[data-reg-page="${n}"] input, [data-reg-page="${n}"] select, [data-reg-page="${n}"] textarea`, form)?.focus({ preventScroll: false });
-  };
-  $('[data-reg-next]', form).addEventListener('click', () => {
-    if (validateForm(pageEl(1))) showPage(2);
-  });
-  $('[data-reg-back]', form).addEventListener('click', () => showPage(1));
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    // Enter on the first page moves forward instead of submitting the whole form.
-    if (pageEl(2).hidden) {
-      if (validateForm(pageEl(1))) showPage(2);
-      return;
-    }
-    if (!validateForm(pageEl(1))) { showPage(1); return; }
-    if (!validateForm(pageEl(2))) return;
+    if (!validateForm(form)) return;
     registerPersonal = readPersonalForm(form);
     registerAccountView();
   });
@@ -199,7 +175,7 @@ function registerAccountView() {
     </form>
     <div class="auth-note">Passwords are stored only by Supabase Auth. Application tables never store passwords.</div>`;
   bindPasswordToggles(root);
-  $('[data-back-personal]', root).addEventListener('click', () => registerPersonalView(2));
+  $('[data-back-personal]', root).addEventListener('click', () => registerPersonalView());
   $('#register-form', root).addEventListener('submit', (event) => {
     event.preventDefault();
     handleRegister(event.currentTarget).catch((e) => setFormMessage(event.currentTarget, e.message, 'error'));
@@ -208,7 +184,7 @@ function registerAccountView() {
 
 async function handleRegister(form) {
   if (!validateForm(form)) return;
-  if (!registerPersonal) { registerPersonalView(1); return; }
+  if (!registerPersonal) { registerPersonalView(); return; }
   const data = new FormData(form);
   if (String(data.get('password')) !== String(data.get('confirm_password'))) {
     setFormMessage(form, 'Passwords do not match.', 'error');
