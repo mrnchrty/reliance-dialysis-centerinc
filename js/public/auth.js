@@ -1,6 +1,6 @@
 // Public Supabase Auth: login, patient registration, forgot and reset password.
 import { $, $$, esc, inputField, textareaField } from '../core/dom.js';
-import { personalProfileFields, readPersonalForm, bindOtherFields, savePersonalProfile } from '../core/forms.js';
+import { personalSignupPages, readPersonalForm, bindOtherFields, savePersonalProfile } from '../core/forms.js';
 import { getSupabase, getSession } from '../core/supabase.js';
 import {
   registerPatient, signIn, sendPasswordReset, updatePassword,
@@ -117,33 +117,78 @@ async function handleLogin(form) {
   }, { label: 'Logging in…', errorPrefix: '' });
 }
 
-function registerPersonalView() {
+function registerSteps(active) {
+  const items = [
+    { n: 1, label: '1. Personal information' },
+    { n: 2, label: '2. Account' },
+    { n: 3, label: '3. Medical information' }
+  ];
+  return `<div class="reg-steps" aria-label="Sign-up steps">${items.map(({ n, label }) => {
+    if (n === 3) return `<span class="reg-step is-later" title="Completed inside your patient account after sign-up">${label}</span>`;
+    const cls = n < active ? 'done' : n === active ? 'active' : '';
+    return `<span class="reg-step ${cls}">${label}</span>`;
+  }).join('')}</div>`;
+}
+
+function registerHeading() {
+  return `<h1>Create your account</h1>
+    <p class="auth-sub">Complete the steps in order: personal information, account creation, then medical information inside your patient account.</p>`;
+}
+
+function registerPersonalView(page = 1) {
+  document.body.classList.add('auth-register');
+  const { identity, contact } = personalSignupPages(registerPersonal || {});
   const loginHref = `/public/auth.html?mode=login${redirect ? `&redirect=${encodeURIComponent(redirect)}` : ''}`;
   root.innerHTML = `
-    <h1>Create patient account</h1>
-    <p class="auth-sub">Step 1 of 2 · Personal information</p>
-    <div class="mini-stepper"><span class="active">1. Personal</span><span>2. Email and password</span></div>
-    <form class="auth-form" id="register-personal-form" novalidate>
-      ${personalProfileFields(registerPersonal || {}, { includeEmail: false })}
-      <button class="btn btn-primary auth-submit" type="submit">Continue</button>
+    ${registerHeading()}
+    ${registerSteps(1)}
+    <form class="auth-form reg-form" id="register-personal-form" novalidate>
+      <div class="reg-page" data-reg-page="1"${page === 2 ? ' hidden' : ''}>
+        <p class="reg-step-title">Personal information <span>Part 1 of 2 · Your details</span></p>
+        ${identity}
+        <div class="auth-actions"><button class="btn btn-primary" type="button" data-reg-next>Next</button></div>
+      </div>
+      <div class="reg-page" data-reg-page="2"${page === 2 ? '' : ' hidden'}>
+        <p class="reg-step-title">Personal information <span>Part 2 of 2 · Address and emergency contact</span></p>
+        ${contact}
+        <div class="auth-actions"><button class="btn btn-secondary" type="button" data-reg-back>Back</button><button class="btn btn-primary" type="submit">Continue to account</button></div>
+      </div>
     </form>
-    <div class="auth-links"><span>Already have an account?</span><a href="${loginHref}">Log In</a></div>`;
+    <div class="auth-links"><span>Already registered?</span><a href="${loginHref}">Log in</a></div>`;
   bindOtherFields(root);
-  $('#register-personal-form', root).addEventListener('submit', (event) => {
+
+  const form = $('#register-personal-form', root);
+  const pageEl = (n) => $(`[data-reg-page="${n}"]`, form);
+  const showPage = (n) => {
+    pageEl(1).hidden = n !== 1;
+    pageEl(2).hidden = n !== 2;
+    $(`[data-reg-page="${n}"] input, [data-reg-page="${n}"] select, [data-reg-page="${n}"] textarea`, form)?.focus({ preventScroll: false });
+  };
+  $('[data-reg-next]', form).addEventListener('click', () => {
+    if (validateForm(pageEl(1))) showPage(2);
+  });
+  $('[data-reg-back]', form).addEventListener('click', () => showPage(1));
+  form.addEventListener('submit', (event) => {
     event.preventDefault();
-    const form = event.currentTarget;
-    if (!validateForm(form)) return;
+    // Enter on the first page moves forward instead of submitting the whole form.
+    if (pageEl(2).hidden) {
+      if (validateForm(pageEl(1))) showPage(2);
+      return;
+    }
+    if (!validateForm(pageEl(1))) { showPage(1); return; }
+    if (!validateForm(pageEl(2))) return;
     registerPersonal = readPersonalForm(form);
     registerAccountView();
   });
 }
 
 function registerAccountView() {
+  document.body.classList.add('auth-register');
   root.innerHTML = `
-    <h1>Create patient account</h1>
-    <p class="auth-sub">Step 2 of 2 · Email and password</p>
-    <div class="mini-stepper"><span class="done">1. Personal</span><span class="active">2. Email and password</span></div>
+    ${registerHeading()}
+    ${registerSteps(2)}
     <form class="auth-form" id="register-form" novalidate>
+      <p class="reg-step-title">Account <span>Email and password for signing in</span></p>
       ${inputField({ name: 'email', label: 'Email', type: 'email', required: true, autocomplete: 'email', placeholder: 'you@example.com' })}
       ${passwordField({ name: 'password', label: 'Password', autocomplete: 'new-password' })}
       ${passwordField({ name: 'confirm_password', label: 'Confirm password', autocomplete: 'new-password' })}
@@ -154,7 +199,7 @@ function registerAccountView() {
     </form>
     <div class="auth-note">Passwords are stored only by Supabase Auth. Application tables never store passwords.</div>`;
   bindPasswordToggles(root);
-  $('[data-back-personal]', root).addEventListener('click', registerPersonalView);
+  $('[data-back-personal]', root).addEventListener('click', () => registerPersonalView(2));
   $('#register-form', root).addEventListener('submit', (event) => {
     event.preventDefault();
     handleRegister(event.currentTarget).catch((e) => setFormMessage(event.currentTarget, e.message, 'error'));
@@ -163,7 +208,7 @@ function registerAccountView() {
 
 async function handleRegister(form) {
   if (!validateForm(form)) return;
-  if (!registerPersonal) { registerPersonalView(); return; }
+  if (!registerPersonal) { registerPersonalView(1); return; }
   const data = new FormData(form);
   if (String(data.get('password')) !== String(data.get('confirm_password'))) {
     setFormMessage(form, 'Passwords do not match.', 'error');
@@ -189,7 +234,7 @@ async function handleRegister(form) {
         }
         sessionStorage.setItem(ONBOARDING_KEY, onboarding);
         registerPersonal = null;
-        toast('Account created. Next, complete your medical profile.', 'success');
+        toast('Account created. Next, complete your medical information.', 'success');
         await redirectByRole(context, redirect || PANEL_PATHS.patient);
         return;
       }
@@ -198,7 +243,7 @@ async function handleRegister(form) {
     shell({
       title: 'Account created',
       subtitle: 'Your patient account was created through Supabase Auth.',
-      body: `<div class="auth-success"><span class="state-icon" aria-hidden="true">✓</span><h2>Check your email</h2><p>If email confirmation is enabled, confirm your account and then log in. After login, you will complete your medical profile before booking.</p><a class="btn btn-primary" href="/public/auth.html?mode=login">Go to Log In</a></div>`
+      body: `<div class="auth-success"><span class="state-icon" aria-hidden="true">✓</span><h2>Check your email</h2><p>If email confirmation is enabled, confirm your account and then log in. After login, you will complete your medical information inside your patient account before booking.</p><a class="btn btn-primary" href="/public/auth.html?mode=login">Go to Log In</a></div>`
     });
   }, { label: 'Creating account…' });
 }

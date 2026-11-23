@@ -91,6 +91,30 @@ export function personalProfileFields(patient = {}, { includeEmail = true } = {}
   </div>`;
 }
 
+// Sign-up wizard: the same personal fields split into two short pages.
+export function personalSignupPages(patient = {}) {
+  const sex = patient.sex || '';
+  const identity = `<div class="form-grid">
+    ${inputField({ name: 'full_name', label: 'Full name', value: patient.full_name || '', required: true, placeholder: 'As written on your identification', autocomplete: 'name', className: 'span-2' })}
+    ${inputField({ name: 'date_of_birth', label: 'Date of birth', type: 'date', value: patient.date_of_birth || '', required: true, max: manilaTodayISO() })}
+    <div class="form-field">
+      <label for="field-sex">Sex <span class="required">Required</span></label>
+      <select id="field-sex" name="sex" required data-other-trigger="sex_other" data-other-value="Other">
+        <option value="" disabled${!sex ? ' selected' : ''}>${SELECT_PLACEHOLDER}</option>
+        ${['Female', 'Male', 'Prefer not to say', 'Other'].map((v) => `<option value="${esc(v)}"${sex === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}
+      </select><small class="field-error" aria-live="polite"></small>
+    </div>
+    ${otherTextField({ name: 'sex_other', label: 'Specify sex', value: patient.sex_other || '' })}
+    ${inputField({ name: 'contact_number', label: 'Contact number', value: patient.contact_number || '', required: true, placeholder: 'Phone or mobile number', autocomplete: 'tel', className: 'span-2' })}
+  </div>`;
+  const contact = `<div class="form-grid">
+    ${textareaField({ name: 'address', label: 'Address', value: patient.address || '', required: true, placeholder: 'House / street, barangay, city, province', rows: 2, className: 'span-2' })}
+    ${inputField({ name: 'emergency_contact_name', label: 'Emergency contact name', value: patient.emergency_contact_name || '', required: true })}
+    ${inputField({ name: 'emergency_contact_number', label: 'Emergency contact number', value: patient.emergency_contact_number || '', required: true, autocomplete: 'tel' })}
+  </div>`;
+  return { identity, contact };
+}
+
 export function medicalProfileFields(profile = {}, config = {}) {
   const slots = configTimeSlots(config);
   const days = configOperatingDays(config);
