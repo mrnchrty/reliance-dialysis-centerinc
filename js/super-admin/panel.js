@@ -146,12 +146,14 @@ async function renderDashboard(container, api) {
   const trend = analytics.appointments?.trend || [];
   const byMachine = analytics.machine_utilization?.by_machine || [];
   container.innerHTML = `
-    ${renderSectionHeader({
-      eyebrow: 'Super Administrator',
-      title: `Welcome, ${api.context.displayName}`,
-      subtitle: 'System-wide operational overview from live Supabase records.',
-      actions: `<button type="button" class="btn btn-primary" data-nav="analytics-and-reports">Analytics and Reports</button><button type="button" class="btn btn-secondary" data-nav="audit-logs">Audit Logs</button>`
-    })}
+    <div class="welcome-banner">
+      <div>
+        <p class="eyebrow">Super Administrator</p>
+        <h1>Welcome, ${esc(api.context.displayName)}</h1>
+        <p>System-wide operational overview, machine utilization, and audit logs from live Supabase records.</p>
+      </div>
+      <div class="section-actions"><button type="button" class="btn btn-primary" data-nav="analytics-and-reports">Analytics and Reports</button><button type="button" class="btn btn-secondary" data-nav="audit-logs">Audit Logs</button></div>
+    </div>
     <div class="panel-stack">
       <div class="panel-grid four">
         ${renderStatCard({ label: 'Total patients', value: stats.total_patients ?? 0, note: 'PATIENTS records' })}
@@ -166,9 +168,9 @@ async function renderDashboard(container, api) {
         ${renderStatCard({ label: 'Rejected', value: stats.rejected ?? 0, note: 'Appointment requests', tone: 'red' })}
       </div>
       <div class="chart-grid">
-        ${chartCard({ title: 'Appointment status distribution', subtitle: 'Last 30 days from get_admin_dashboard_stats', body: donutChart({ items: Object.entries(statusCounts).map(([label, value], index) => ({ label, value, color: ['#0152A3', '#DD262A', '#2C8C76', '#E5A12B'][index % 4] })) }), className: 'span-2' })}
-        ${chartCard({ title: 'Appointment trend', subtitle: 'Daily operational requests', body: lineChart({ labels: trend.map((r) => r.period), series: [{ name: 'Total', values: trend.map((r) => r.total), color: '#0152A3' }, { name: 'Confirmed', values: trend.map((r) => r.confirmed), color: '#2C8C76' }] }) })}
-        ${chartCard({ title: 'Machine utilization by machine', subtitle: 'Occupied slots in the last 30 days', body: barChart({ labels: byMachine.map((r) => r.machine_code), values: byMachine.map((r) => r.occupied_slots), color: '#0152A3' }) })}
+        ${chartCard({ title: 'Appointment status distribution', subtitle: 'Last 30 days from get_admin_dashboard_stats', body: donutChart({ items: Object.entries(statusCounts).map(([label, value], index) => ({ label, value, color: ['#0a4fa0', '#d62828', '#16875a', '#b7791f'][index % 4] })) }), className: 'span-2' })}
+        ${chartCard({ title: 'Appointment trend', subtitle: 'Daily operational requests', body: lineChart({ labels: trend.map((r) => r.period), series: [{ name: 'Total', values: trend.map((r) => r.total), color: '#0a4fa0' }, { name: 'Confirmed', values: trend.map((r) => r.confirmed), color: '#16875a' }] }) })}
+        ${chartCard({ title: 'Machine utilization by machine', subtitle: 'Occupied slots in the last 30 days', body: barChart({ labels: byMachine.map((r) => r.machine_code), values: byMachine.map((r) => r.occupied_slots), color: '#0a4fa0' }) })}
       </div>
       <section class="card">
         <div class="card-header"><div><h2>Recent system activity</h2><p>Latest audit-backed events.</p></div></div>
@@ -668,9 +670,9 @@ async function renderAnalytics(container, api) {
           ${renderStatCard({ label: 'No-Show rate', value: `${noShow.rate ?? 0}%`, note: `${noShow.no_show_recorded ?? 0} explicit No-Show`, tone: 'amber' })}
         </div>
         <div class="chart-grid">
-          ${chartCard({ title: 'Appointment trend', subtitle: `${b.period.granularity} operational trend`, body: lineChart({ labels: trend.map((r) => r.period), series: [{ name: 'Total', values: trend.map((r) => r.total), color: '#0152A3' }, { name: 'Confirmed', values: trend.map((r) => r.confirmed), color: '#2C8C76' }, { name: 'Pending', values: trend.map((r) => r.pending), color: '#E5A12B' }] }) })}
-          ${chartCard({ title: 'Machine utilization by machine', subtitle: 'Occupied machine slots', body: barChart({ labels: byMachine.map((r) => r.machine_code), values: byMachine.map((r) => r.occupied_slots), color: '#0152A3' }) })}
-          ${chartCard({ title: 'Appointment status distribution', subtitle: 'Statuses in selected range', body: donutChart({ items: Object.entries(statusCounts).map(([label, value], index) => ({ label, value, color: ['#0152A3', '#DD262A', '#2C8C76', '#E5A12B'][index % 4] })) }) })}
+          ${chartCard({ title: 'Appointment trend', subtitle: `${b.period.granularity} operational trend`, body: lineChart({ labels: trend.map((r) => r.period), series: [{ name: 'Total', values: trend.map((r) => r.total), color: '#0a4fa0' }, { name: 'Confirmed', values: trend.map((r) => r.confirmed), color: '#16875a' }, { name: 'Pending', values: trend.map((r) => r.pending), color: '#b7791f' }] }) })}
+          ${chartCard({ title: 'Machine utilization by machine', subtitle: 'Occupied machine slots', body: barChart({ labels: byMachine.map((r) => r.machine_code), values: byMachine.map((r) => r.occupied_slots), color: '#0a4fa0' }) })}
+          ${chartCard({ title: 'Appointment status distribution', subtitle: 'Statuses in selected range', body: donutChart({ items: Object.entries(statusCounts).map(([label, value], index) => ({ label, value, color: ['#0a4fa0', '#d62828', '#16875a', '#b7791f'][index % 4] })) }) })}
           ${chartCard({ title: 'Demand by time slot', subtitle: 'Requested time windows', body: horizontalBars({ items: demandSlots.map((r) => ({ label: slotDisplay({}, r.label), value: r.requests })) }) })}
           ${chartCard({ title: 'Demand by weekday', subtitle: 'Requested dates', body: horizontalBars({ items: demandDays.map((r) => ({ label: r.label, value: r.requests })) }), className: 'span-2' })}
         </div>

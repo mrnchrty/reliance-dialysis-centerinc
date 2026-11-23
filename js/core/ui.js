@@ -216,12 +216,12 @@ export function printReport({ title, subtitle = '', content, preparedBy = '' }) 
   const win = window.open('', '_blank', 'noopener,noreferrer,width=980,height=760');
   if (!win) { toast('Allow pop-ups to open the printable report.', 'error'); return; }
   const styles = `
-    :root{color-scheme:light}*{box-sizing:border-box}body{font-family:'Segoe UI',Arial,sans-serif;color:#172534;margin:32px;line-height:1.5}
-    header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #0152A3;padding-bottom:16px;margin-bottom:24px}
-    h1{font-size:22px;margin:0;color:#0152A3}h2{font-size:16px;color:#0152A3;margin:22px 0 8px;border-bottom:1px solid #DCE5EF;padding-bottom:5px}
-    p,small,td,th,dd,dt{font-size:12px}table{width:100%;border-collapse:collapse;margin:10px 0}th,td{border:1px solid #DCE5EF;padding:7px;text-align:left;vertical-align:top}
-    th{background:#F3F7FC;color:#24415F}.kv{display:grid;grid-template-columns:1fr 1fr;gap:4px 24px}.kv div{display:flex;gap:6px;border-bottom:1px solid #EDF2F7;padding:5px 0}.kv dt{font-weight:700;min-width:160px}.kv dd{margin:0}
-    .muted{color:#617086}.accent{color:#DD262A}.footer{margin-top:30px;border-top:1px solid #DCE5EF;padding-top:10px;color:#617086}
+    :root{color-scheme:light}*{box-sizing:border-box}body{font-family:'Poppins','Segoe UI',Arial,sans-serif;color:#16243b;margin:32px;line-height:1.5}
+    header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #d62828;padding-bottom:16px;margin-bottom:24px}
+    h1{font-size:22px;margin:0;color:#0a4fa0}h2{font-size:16px;color:#0a4fa0;margin:22px 0 8px;border-bottom:1px solid #e2e9f4;padding-bottom:5px}
+    p,small,td,th,dd,dt{font-size:12px}table{width:100%;border-collapse:collapse;margin:10px 0}th,td{border:1px solid #e2e9f4;padding:7px;text-align:left;vertical-align:top}
+    th{background:#f5f8fd;color:#16243b}.kv{display:grid;grid-template-columns:1fr 1fr;gap:4px 24px}.kv div{display:flex;gap:6px;border-bottom:1px solid #EDF2F7;padding:5px 0}.kv dt{font-weight:700;min-width:160px}.kv dd{margin:0}
+    .muted{color:#64748b}.accent{color:#d62828}.footer{margin-top:30px;border-top:1px solid #e2e9f4;padding-top:10px;color:#64748b}
     @page{size:A4;margin:14mm}@media print{body{margin:0}.no-print{display:none}}`;
   win.document.open();
   win.document.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${styles}</style></head><body>

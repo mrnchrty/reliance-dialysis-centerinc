@@ -114,15 +114,35 @@ function initials(name) {
   return String(name || 'RD').split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join('') || 'RD';
 }
 
+const SECTION_ICONS = {
+  dashboard: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg>',
+  'book-appointment': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+  'my-records': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>',
+  'appointment-management': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4"/></svg>',
+  'machine-management': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h4"/></svg>',
+  'patient-record': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>',
+  'user-management': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>',
+  'staff-management-and-roles': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+  'system-configuration': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9c.26.6.77 1.02 1.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>',
+  'machine-and-schedule-configuration': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  'analytics-and-reports': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>',
+  'audit-logs': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>'
+};
+const BELL_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0112 0c0 7 3 8 3 8H3s3-1 3-8M10 21h4"/></svg>';
+const OUT_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/></svg>';
+
 export async function setupPanel({ role, context: initialContext, sidebar = [], sections = {}, defaultSection = 'dashboard', chatbot = false }) {
   const root = $('#app');
   if (!root) throw new Error('Panel mount point #app was not found.');
   let context = initialContext;
-  const sidebarLinks = sidebar.map((item) => `<a class="sidebar-link" href="#${esc(item.id)}" data-section="${esc(item.id)}"><span class="sidebar-icon" aria-hidden="true">${esc(item.icon || '•')}</span><span>${esc(item.label)}</span></a>`).join('');
+  const roleTitle = role === 'super_admin' ? 'Super Administrator' : role === 'staff' ? 'Staff' : 'Patient';
+  const sidebarLinks = sidebar.map((item) => `<a class="sidebar-link" href="#${esc(item.id)}" data-section="${esc(item.id)}"><span class="sidebar-icon" aria-hidden="true">${SECTION_ICONS[item.id] || esc(item.icon || '•')}</span><span>${esc(item.label)}</span></a>`).join('');
   root.innerHTML = `<div class="app-shell">
     <aside class="sidebar" id="sidebar" aria-label="Primary navigation">
       <div class="sidebar-brand"><a href="/public/index.html" aria-label="Reliance Dialysis Center home"><img src="/assets/images/reliance-logo.png" alt="Reliance Dialysis Center Inc." /></a><button type="button" class="icon-btn sidebar-close" aria-label="Close navigation">×</button></div>
+      <div class="sidebar-who"><span class="sidebar-avatar" id="sidebar-avatar">${esc(initials(context.displayName))}</span><div class="sidebar-who-copy"><strong data-user-name>${esc(context.displayName)}</strong><small>${esc(roleTitle)}</small></div></div>
       <nav class="sidebar-nav">${sidebarLinks}</nav>
+      <button type="button" class="sidebar-logout" id="sidebar-logout">${OUT_SVG}<span>Log out</span></button>
       <div class="sidebar-footer"><strong>Reliance Dialysis Center Inc.</strong><small>Mabini, Batangas</small></div>
     </aside>
     <div class="app-main">
@@ -132,7 +152,7 @@ export async function setupPanel({ role, context: initialContext, sidebar = [], 
         <div class="header-title"><span>${esc(role === 'super_admin' ? 'Super Administrator' : role === 'staff' ? 'Staff Panel' : 'Patient Panel')}</span></div>
         <div class="header-actions">
           <div class="notification-wrap">
-            <button type="button" class="icon-btn notification-button" id="notification-button" aria-label="Notifications" aria-expanded="false">🔔<span class="notification-badge" id="notification-badge" hidden>0</span></button>
+            <button type="button" class="icon-btn notification-button" id="notification-button" aria-label="Notifications" aria-expanded="false">${BELL_SVG}<span class="notification-badge" id="notification-badge" hidden>0</span></button>
             <div class="notification-dropdown" id="notification-dropdown" hidden></div>
           </div>
           <div class="profile-wrap">
@@ -196,10 +216,11 @@ export async function setupPanel({ role, context: initialContext, sidebar = [], 
   };
 
   function updateHeader() {
-    const name = $('[data-user-name]', root);
+    $$('[data-user-name]', root).forEach((el) => { el.textContent = context.displayName; });
     const avatar = $('#header-avatar', root);
-    if (name) name.textContent = context.displayName;
+    const sideAvatar = $('#sidebar-avatar', root);
     if (avatar) avatar.textContent = initials(context.displayName);
+    if (sideAvatar) sideAvatar.textContent = initials(context.displayName);
   }
 
   function getInitialSection() {
@@ -245,6 +266,8 @@ export async function setupPanel({ role, context: initialContext, sidebar = [], 
 
   function updateBadge(count) {
     const badge = $('#notification-badge', root);
+    const button = $('#notification-button', root);
+    if (button) button.classList.toggle('has-unread', Boolean(count));
     if (!badge) return;
     badge.textContent = String(count);
     badge.hidden = !count;
@@ -258,7 +281,7 @@ export async function setupPanel({ role, context: initialContext, sidebar = [], 
     }
     dropdown.innerHTML = `<div class="notification-head"><strong>Notifications</strong><button type="button" class="text-btn" id="refresh-notifications">Refresh</button></div>
       <div class="notification-list">${items.map((item) => `<button type="button" class="notification-item${item.is_read ? '' : ' unread'}" data-notification-id="${esc(item.notification_id)}">
-        <span class="notification-dot" aria-hidden="true"></span><span class="notification-copy"><strong>${esc(item.title)}</strong><span>${esc(item.message)}</span><small>${esc(formatDateTime(item.created_at))} · ${esc(item.action_label || 'Open record')}</small></span>
+        <span class="notification-icon" aria-hidden="true">${BELL_SVG}</span><span class="notification-copy"><strong>${esc(item.title)}</strong><span>${esc(item.message)}</span><small>${esc(formatDateTime(item.created_at))} · ${esc(item.action_label || 'Open record')}</small></span><span class="notification-dot" aria-hidden="true"></span>
       </button>`).join('')}</div>`;
     $('#refresh-notifications', dropdown)?.addEventListener('click', async (event) => {
       event.stopPropagation();
@@ -338,6 +361,9 @@ export async function setupPanel({ role, context: initialContext, sidebar = [], 
     api.openProfile();
   });
   $('[data-profile-action="logout"]', root)?.addEventListener('click', async () => {
+    try { await signOut(); } catch (error) { toast(error.message, 'error'); }
+  });
+  $('#sidebar-logout', root)?.addEventListener('click', async () => {
     try { await signOut(); } catch (error) { toast(error.message, 'error'); }
   });
 

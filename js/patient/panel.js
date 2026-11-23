@@ -312,12 +312,14 @@ async function renderDashboard(container, api) {
     confirmed: appointments.filter((a) => a.appointment_status === 'Confirmed' && !a.is_cancelled).length
   };
   container.innerHTML = `
-    ${renderSectionHeader({
-      eyebrow: 'Patient Panel',
-      title: `Welcome, ${patient.full_name || api.context.displayName}`,
-      subtitle: 'Live appointments, documents and released dialysis records from Supabase.',
-      actions: `<button type="button" class="btn btn-primary" data-nav="book-appointment">Book Appointment</button><button type="button" class="btn btn-secondary" data-nav="my-records">My Records</button>`
-    })}
+    <div class="welcome-banner">
+      <div>
+        <p class="eyebrow">Patient Panel</p>
+        <h1>Welcome, ${esc(patient.full_name || api.context.displayName)}</h1>
+        <p>${upcoming ? `Next confirmed session: ${esc(formatDate(upcoming.confirmed_date || upcoming.requested_date, true))} · ${esc(formatTime(upcoming.confirmed_start_time))} – ${esc(formatTime(upcoming.confirmed_end_time))}` : 'Live appointments, required documents, and released dialysis records from Supabase.'}</p>
+      </div>
+      <div class="section-actions"><button type="button" class="btn btn-primary" data-nav="book-appointment">Book Appointment</button><button type="button" class="btn btn-secondary" data-nav="my-records">My Records</button></div>
+    </div>
     <div class="panel-stack">
       ${completion.html}
       <div class="panel-grid four">

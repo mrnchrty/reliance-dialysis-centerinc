@@ -374,12 +374,14 @@ async function renderDashboard(container, api) {
   const stats = await rpc('get_staff_dashboard_stats');
   const recent = Array.isArray(stats.recent_activities) ? stats.recent_activities : [];
   container.innerHTML = `
-    ${renderSectionHeader({
-      eyebrow: 'Staff Panel',
-      title: `Good day, ${api.context.displayName}`,
-      subtitle: 'Operational queues and machine capacity from live Supabase records.',
-      actions: `<button type="button" class="btn btn-primary" data-nav="appointment-management">Appointment Management</button><button type="button" class="btn btn-secondary" data-nav="machine-management">Machine Management</button>`
-    })}
+    <div class="welcome-banner">
+      <div>
+        <p class="eyebrow">Staff Panel</p>
+        <h1>Good day, ${esc(api.context.displayName)}</h1>
+        <p>Operational queues, document verification, and machine capacity from live Supabase records.</p>
+      </div>
+      <div class="section-actions"><button type="button" class="btn btn-primary" data-nav="appointment-management">Appointment Management</button><button type="button" class="btn btn-secondary" data-nav="machine-management">Machine Management</button></div>
+    </div>
     <div class="panel-stack">
       <div class="panel-grid four">
         ${renderStatCard({ label: 'Today appointments', value: stats.todays_appointments ?? 0, note: `Manila date ${stats.today || ''}` })}
@@ -658,9 +660,11 @@ async function renderMachineManagement(container, api) {
   }
   function render() {
     const rows = filtered();
+    const tileTone = (m) => !m.is_active || ['Offline', 'Unavailable'].includes(m.machine_status) ? 'is-unavailable' : m.machine_status === 'Maintenance' ? 'is-maintenance' : m.machine_status === 'Occupied' ? 'is-occupied' : '';
     container.innerHTML = `
       ${renderSectionHeader({ eyebrow: 'Staff Panel', title: 'Machine Management', subtitle: 'DIALYSIS_MACHINES and MACHINE_SLOTS drive real capacity. Staff assigns machines; patients never do.', actions: `<button type="button" class="btn btn-primary" data-add-machine>Register machine</button>` })}
       <div class="panel-stack">
+        ${rows.length ? `<div class="machine-grid">${rows.map((m) => `<article class="machine-tile ${tileTone(m)}"><div><strong>${esc(m.machine_code)}</strong><small>${esc(m.machine_name)}</small></div><div class="machine-meta">${badge(m.machine_status)} ${m.is_active ? badge('Active', 'success') : badge('Inactive', 'neutral')}</div><small>${esc(m.daily_capacity)} slots/day</small><div class="inline-actions"><button type="button" class="btn btn-secondary btn-small" data-view-slots="${esc(m.machine_id)}">Slots</button><button type="button" class="btn btn-ghost btn-small" data-edit-machine="${esc(m.machine_id)}">Edit</button></div></article>`).join('')}</div>` : ''}
         <section class="card">
           <div class="toolbar">
             <div class="form-field"><label for="machine-search">Search</label><input id="machine-search" type="search" value="${esc(state.search)}" placeholder="Code, name, status or description" /></div>

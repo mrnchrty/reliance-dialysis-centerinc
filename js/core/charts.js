@@ -1,7 +1,7 @@
 // Dependency-free inline SVG charts. All values come from live Supabase RPCs.
 import { esc, emptyState } from './dom.js';
 
-export const PALETTE = ['#0152A3', '#DD262A', '#6C8EBF', '#E5A12B', '#2C8C76', '#8A5AA8', '#6B7C93'];
+export const PALETTE = ['#0a4fa0', '#d62828', '#2477d6', '#b7791f', '#16875a', '#6366f1', '#64748b'];
 
 function niceMax(value) {
   if (!Number.isFinite(value) || value <= 0) return 1;

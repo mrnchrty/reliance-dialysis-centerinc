@@ -9,13 +9,22 @@
   <link rel="stylesheet" href="/css/base.css" />
   <link rel="stylesheet" href="/css/auth.css" />
 </head>
-<body>
+<body class="auth-shell">
+  <header class="auth-header">
+    <a class="brand" href="/public/index.html" aria-label="Reliance Dialysis Center Inc. home"><img src="/assets/images/reliance-logo.png" alt="Reliance Dialysis Center Inc." /></a>
+    <nav class="auth-header-links" aria-label="Public navigation">
+      <a href="/public/index.html">Home</a>
+      <a href="/public/index.html#about">About</a>
+      <a href="/public/index.html#services">Services</a>
+      <a href="/public/index.html#how-to-book">How to Book</a>
+    </nav>
+  </header>
+
   <main class="auth-page">
     <section class="auth-visual" aria-label="Reliance Dialysis Center">
-      <a class="auth-brand" href="/public/index.html" aria-label="Back to Reliance Dialysis Center home"><img src="/assets/images/reliance-logo.png" alt="Reliance Dialysis Center Inc." /></a>
-      <img src="/assets/images/hero-care-team.png" alt="" aria-hidden="true" />
+      <img src="/assets/images/hero-care-team.png" alt="The Reliance Dialysis Center care team" />
       <div class="auth-visual-content">
-        <p class="eyebrow">Secure Supabase Auth</p>
+        <p class="eyebrow">Reliance Dialysis Center Inc. · Mabini, Batangas</p>
         <h1>Your kidney health deserves proper care and attention.</h1>
         <p>Sign in to track appointments, submit documents, and view released dialysis records. Staff and administrator accounts are redirected by protected role records.</p>
       </div>
@@ -23,7 +32,7 @@
 
     <section class="auth-panel">
       <div class="auth-card" id="auth-card">
-        <a href="/public/index.html" aria-label="Reliance Dialysis Center Inc. home"><img class="auth-logo" src="/assets/images/reliance-logo.png" alt="Reliance Dialysis Center Inc." /></a>
+        <a href="/public/index.html" aria-label="Reliance Dialysis Center Inc. home"><img class="auth-mark" src="/assets/images/reliance-mark.png" alt="Reliance Dialysis Center Inc." /></a>
         <div id="auth-root">
           <div class="state-card state-loading"><span class="spinner"></span><h3>Loading secure sign-in…</h3><p>Connecting to Supabase Auth.</p></div>
         </div>
@@ -31,6 +40,12 @@
       </div>
     </section>
   </main>
+
+  <footer class="auth-footer">
+    <span>© 2026 Reliance Dialysis Center Inc. · Mabini Community Hospital, Mabini, Batangas</span>
+    <a href="mailto:redci.mabini@thebestrenalcare.com">redci.mabini@thebestrenalcare.com</a>
+  </footer>
+
   <script type="module" src="/js/public/auth.js"></script>
 </body>
 </html>

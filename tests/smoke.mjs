@@ -30,6 +30,7 @@ function walk(dir, out = []) {
 const requiredFiles = [
   'public/index.html', 'public/auth.html', 'patient/index.html', 'staff/index.html', 'super-admin/index.html',
   'css/base.css', 'css/landing.css', 'css/panel.css', 'css/auth.css',
+  'assets/images/reliance-logo.png', 'assets/images/reliance-mark.png', 'assets/logos/reliance-mark.svg', 'assets/fonts/fonts.css',
   'js/core/config.js', 'js/core/supabase.js', 'js/core/dom.js', 'js/core/ui.js', 'js/core/auth.js',
   'js/core/forms.js', 'js/core/profile.js', 'js/core/calendar.js', 'js/core/charts.js', 'js/core/reports.js',
   'js/core/documents.js', 'js/core/chatbot.js', 'js/core/layout.js',
