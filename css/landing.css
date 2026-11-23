@@ -71,18 +71,10 @@
 .service-card h3 { color: var(--ink); text-transform: uppercase; letter-spacing: .03em; font-size: 16px; }
 .service-card p { margin: 0; color: var(--muted); font-size: 14px; }
 
-.booking-section { background: linear-gradient(120deg, #0a4fa0, #2477d6); color: #fff; }
-.booking-section .section-title h2, .booking-section .eyebrow { color: #fff; }
-.booking-section .section-title p { color: #DDEBFA; }
-.booking-steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .75rem; }
-.booking-step { background: #fff; color: var(--ink); border-radius: var(--radius-lg); padding: 1.2rem 1rem; min-height: 190px; box-shadow: var(--shadow-sm); position: relative; }
-.booking-step .step-number { width: 2.1rem; height: 2.1rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--red); color: #fff; font-weight: 700; margin-bottom: .9rem; }
-.booking-step h3 { font-size: .96rem; color: var(--blue); }
-.booking-step p { font-size: .84rem; margin: 0; color: var(--muted); }
 .booking-cta { margin-top: 2rem; display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
-.booking-cta .btn-primary { background: var(--red-dark); border-color: var(--red-dark); border-radius: 99px; }
-.booking-cta .btn-primary:hover { background: #a61818; }
-.booking-cta small { color: #DDEBFA; }
+.booking-cta .btn-primary { background: var(--blue); border-color: var(--blue); border-radius: 99px; }
+.booking-cta .btn-primary:hover { background: var(--blue-dark); }
+.booking-cta small { color: var(--muted); }
 
 
 /* ----- Footer: reference link strip (blue gradient, red top rule) + copyright line ----- */
@@ -109,7 +101,6 @@
     -webkit-mask-image: linear-gradient(180deg, transparent 0, rgba(0,0,0,.4) 14%, #000 40%, #000 92%, transparent 100%), linear-gradient(90deg, transparent 0, #000 8%, #000 92%, transparent 100%);
     mask-image: linear-gradient(180deg, transparent 0, rgba(0,0,0,.4) 14%, #000 40%, #000 92%, transparent 100%), linear-gradient(90deg, transparent 0, #000 8%, #000 92%, transparent 100%);
   }
-  .booking-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .hfoot { flex-direction: column; align-items: flex-start; gap: 2px; font-size: 13px; padding-top: 10px; padding-bottom: 10px; }
   .hfoot a { white-space: normal; }
 }
@@ -120,8 +111,50 @@
   .lp-mark { height: 62px; }
   .lp-b { flex-direction: column; align-items: stretch; }
   .lp-b .btn-primary, .lp-b .btn-secondary.pill { width: 100%; justify-content: center; padding: 13px 22px; font-size: 15px; }
-  .mission-grid, .service-grid, .booking-steps, .about-photos { grid-template-columns: 1fr; }
+  .mission-grid, .service-grid, .about-photos { grid-template-columns: 1fr; }
   .about-photos img:first-child { margin-top: 0; }
-  .booking-step { min-height: auto; }
   .footer-bottom { flex-direction: column; }
+}
+
+/* ----- How to Book: infographic timeline (five stages, alternating above / below the bar) ----- */
+.booking-section { background: #fff; border-top: 1px solid var(--line); }
+.booking-section .section-title p { color: var(--muted); }
+.htb-dots { display: flex; gap: 8px; margin: -.5rem 0 2.2rem; }
+.htb-dots span { width: 14px; height: 14px; border-radius: 50%; }
+.htb-timeline { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: auto 88px auto; }
+.htb-step { grid-row: 1 / 4; display: grid; grid-template-rows: subgrid; min-width: 0; }
+.htb-top, .htb-bottom { display: flex; flex-direction: column; align-items: center; padding: 0 10px; min-width: 0; }
+.htb-top { justify-content: flex-end; }
+.htb-bottom { justify-content: flex-start; }
+.htb-card { width: 100%; max-width: 220px; background: #fff; border: 1px solid var(--line); border-top: 4px solid var(--c); border-radius: 14px; padding: 14px 15px; box-shadow: var(--shadow-sm); text-align: left; }
+.htb-card h3 { color: var(--c); font-size: .95rem; line-height: 1.3; margin: 0 0 .35rem; }
+.htb-card p { color: var(--muted); font-size: .8rem; line-height: 1.5; margin: 0; }
+.htb-circle { width: 84px; height: 84px; border-radius: 50%; background: var(--c); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; box-shadow: 0 8px 18px color-mix(in srgb, var(--c) 35%, transparent); flex: none; }
+.htb-circle small { font: 600 11px/1 Poppins, sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+.htb-circle b { font: 700 28px/1 "Barlow Condensed", sans-serif; margin-top: 2px; }
+.htb-stem { display: block; width: 2px; height: 30px; background: var(--c); flex: none; }
+.htb-top > .htb-card { margin-bottom: 18px; }
+.htb-top > .htb-stem, .htb-bottom > .htb-stem { height: 26px; }
+.htb-top > .htb-circle + .htb-stem { margin-bottom: 0; }
+.htb-bottom > .htb-card { margin-top: 18px; }
+.htb-bar { position: relative; background: var(--c); display: flex; align-items: center; min-width: 0; }
+.htb-bar::before { content: ""; position: absolute; left: 80px; right: 26px; top: 50%; height: 2px; margin-top: -1px; background: rgba(255,255,255,.85); }
+.htb-bar::after { content: ""; position: absolute; right: 20px; top: 50%; width: 9px; height: 9px; border-top: 2px solid #fff; border-right: 2px solid #fff; transform: translateY(-50%) rotate(45deg); }
+.htb-icon { position: relative; z-index: 1; width: 54px; height: 54px; margin-left: 14px; border-radius: 50%; background: #fff; color: var(--c); display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 6px 14px rgba(16,40,80,.18); flex: none; }
+.htb-icon svg { width: 26px; height: 26px; }
+.htb-step:first-child .htb-bar { border-radius: 14px 0 0 14px; }
+.htb-step:last-child .htb-bar { border-radius: 0 14px 14px 0; }
+
+@media (max-width: 980px) {
+  .htb-timeline { grid-template-columns: 1fr; grid-template-rows: none; gap: 16px; }
+  .htb-step { grid-row: auto; display: grid; grid-template-columns: 84px minmax(0, 1fr); grid-template-rows: none; gap: 0 16px; align-items: start; }
+  .htb-top, .htb-bottom { display: contents; }
+  .htb-bar, .htb-top > .htb-stem, .htb-bottom > .htb-stem { display: none; }
+  .htb-step .htb-circle { grid-column: 1; grid-row: 1; width: 72px; height: 72px; }
+  .htb-step .htb-card { grid-column: 2; grid-row: 1; max-width: none; margin: 0 !important; }
+  .htb-circle b { font-size: 24px; }
+  .htb-dots { margin-bottom: 1.6rem; }
+}
+@media (max-width: 640px) {
+  .htb-card h3 { font-size: .92rem; }
 }
