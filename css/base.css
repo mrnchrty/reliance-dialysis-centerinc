@@ -117,7 +117,7 @@ ul, ol { margin: .5em 0 1em; padding-left: 1.25em; }
 .form-field input:focus, .form-field select:focus, .form-field textarea:focus, .search-select-input:focus, .toolbar input:focus, .toolbar select:focus { border-color: var(--blue); box-shadow: 0 0 0 4px rgba(10, 79, 160, .15); outline: none; }
 .form-field input[readonly], .form-field select[disabled], .form-field input[disabled] { background: #F3F6F9; color: var(--muted); }
 .form-field .invalid, .search-select-input.invalid { border-color: var(--danger); box-shadow: 0 0 0 3px rgba(214,40,40,.12); }
-.required { color: var(--red); font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; margin-left: .3rem; }
+.required { color: var(--red); font-size: 1rem; font-weight: 700; line-height: 1; margin-left: .25rem; }
 .optional { color: var(--muted); font-size: .72rem; font-weight: 600; margin-left: .3rem; }
 .field-hint { color: var(--muted); display: block; margin-top: .3rem; font-size: .8rem; }
 .field-error { color: var(--danger); display: block; min-height: 1rem; margin-top: .25rem; font-size: .78rem; }

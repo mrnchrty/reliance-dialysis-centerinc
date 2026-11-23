@@ -178,7 +178,7 @@ export function successState(title, message, action = '') {
 }
 
 export function requiredMark(required = true) {
-  return required ? '<span class="required">Required</span>' : '<span class="optional">Optional</span>';
+  return required ? '<span class="required" title="Required">*</span>' : '<span class="optional">Optional</span>';
 }
 
 export function option(value, label, selected = false, disabled = false) {

@@ -43,7 +43,7 @@ export function slotDisplay(config, slotId) {
 
 function otherTextField({ name, label, value = '', hint = '' }) {
   return `<div class="form-field other-field" data-other-wrapper="${esc(name)}" hidden>
-    <label for="field-${esc(name)}">${esc(label)} <span class="required">Required</span></label>
+    <label for="field-${esc(name)}">${esc(label)} <span class="required" title="Required">*</span></label>
     <input id="field-${esc(name)}" name="${esc(name)}" type="text" value="${esc(value)}" placeholder="Please specify" />
     ${hint ? `<small class="field-hint">${esc(hint)}</small>` : ''}
     <small class="field-error" aria-live="polite"></small>
@@ -77,7 +77,7 @@ export function personalProfileFields(patient = {}, { includeEmail = true } = {}
     ${inputField({ name: 'full_name', label: 'Full name', value: patient.full_name || '', required: true, placeholder: 'As written on your identification', autocomplete: 'name' })}
     ${inputField({ name: 'date_of_birth', label: 'Date of birth', type: 'date', value: patient.date_of_birth || '', required: true, max: manilaTodayISO() })}
     <div class="form-field">
-      <label for="field-sex">Sex <span class="required">Required</span></label>
+      <label for="field-sex">Sex <span class="required" title="Required">*</span></label>
       <select id="field-sex" name="sex" required data-other-trigger="sex_other" data-other-value="Other">
         <option value="" disabled${!sex ? ' selected' : ''}>${SELECT_PLACEHOLDER}</option>
         ${['Female', 'Male', 'Prefer not to say', 'Other'].map((v) => `<option value="${esc(v)}"${sex === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}
@@ -98,7 +98,7 @@ export function personalSignupPages(patient = {}) {
     ${inputField({ name: 'full_name', label: 'Full name', value: patient.full_name || '', required: true, placeholder: 'As written on your identification', autocomplete: 'name', className: 'span-2' })}
     ${inputField({ name: 'date_of_birth', label: 'Date of birth', type: 'date', value: patient.date_of_birth || '', required: true, max: manilaTodayISO() })}
     <div class="form-field">
-      <label for="field-sex">Sex <span class="required">Required</span></label>
+      <label for="field-sex">Sex <span class="required" title="Required">*</span></label>
       <select id="field-sex" name="sex" required data-other-trigger="sex_other" data-other-value="Other">
         <option value="" disabled${!sex ? ' selected' : ''}>${SELECT_PLACEHOLDER}</option>
         ${['Female', 'Male', 'Prefer not to say', 'Other'].map((v) => `<option value="${esc(v)}"${sex === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}
@@ -131,7 +131,7 @@ export function medicalProfileFields(profile = {}, config = {}) {
     ${inputField({ name: 'height', label: 'Height (cm)', type: 'number', min: '1', max: '300', step: '0.01', value: profile.height ?? '', required: true, placeholder: 'e.g. 160' })}
     ${inputField({ name: 'weight', label: 'Baseline weight (kg)', type: 'number', min: '1', max: '500', step: '0.01', value: profile.weight ?? '', required: true, placeholder: 'General profile weight only', hint: 'This is separate from pre- and post-dialysis session weights.' })}
     <div class="form-field">
-      <label for="field-blood_type">Blood type <span class="required">Required</span></label>
+      <label for="field-blood_type">Blood type <span class="required" title="Required">*</span></label>
       <select id="field-blood_type" name="blood_type" required data-other-trigger="blood_type_custom" data-other-value="Other">
         <option value="" disabled${!blood ? ' selected' : ''}>${SELECT_PLACEHOLDER}</option>
         ${knownBlood.map((v) => `<option value="${esc(v)}"${blood === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}
@@ -149,7 +149,7 @@ export function medicalProfileFields(profile = {}, config = {}) {
     ${textareaField({ name: 'current_medications', label: 'Current medications', value: profile.current_medications || '', required: true, placeholder: 'Write “None”, “Unknown”, or list current medications', rows: 2 })}
     ${inputField({ name: 'attending_nephrologist', label: 'Attending nephrologist', value: profile.attending_nephrologist || '', required: true, placeholder: 'Name of attending nephrologist' })}
     <div class="form-field">
-      <label for="field-prescribed_dialysis_frequency">Prescribed dialysis frequency <span class="required">Required</span></label>
+      <label for="field-prescribed_dialysis_frequency">Prescribed dialysis frequency <span class="required" title="Required">*</span></label>
       <select id="field-prescribed_dialysis_frequency" name="prescribed_dialysis_frequency" required data-other-trigger="frequency_other" data-other-value="Other">
         <option value="" disabled${!frequency ? ' selected' : ''}>${SELECT_PLACEHOLDER}</option>
         ${frequencyOptions.map((v) => `<option value="${esc(v)}"${frequency === v || (frequencyIsOther && v === 'Other') ? ' selected' : ''}>${esc(v)}</option>`).join('')}

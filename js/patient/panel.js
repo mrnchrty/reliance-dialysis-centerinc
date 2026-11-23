@@ -263,7 +263,7 @@ function documentUploadCard({ type, readiness, context, config, onUploaded }) {
     ${readiness.reusable ? '<div class="notice notice-success">Verified document is reusable for succeeding bookings.</div>' : ''}
     ${current?.correction_requested ? `<div class="notice notice-warning">Staff requested an updated copy: ${esc(current.correction_notes || 'Please upload a corrected document.')}</div>` : ''}
     ${canUpload ? `<div class="upload-drop">
-      <label for="${id}">Upload ${canUpload ? 'replacement' : 'new'} file <span class="required">Required</span></label>
+      <label for="${id}">Upload ${canUpload ? 'replacement' : 'new'} file <span class="required" title="Required">*</span></label>
       <input id="${id}" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" data-doc-file />
       <small class="field-hint">PDF, JPEG, PNG or WebP; maximum 10 MB. Private Storage only.</small>
       <button type="button" class="btn btn-primary btn-small" data-doc-upload disabled>Upload document</button>

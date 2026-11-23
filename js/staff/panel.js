@@ -455,8 +455,8 @@ async function renderAppointmentManagement(container, api) {
     return `<section class="card">
       <div class="card-header"><div><h2>Recurring appointment suggestions</h2><p>Uses PATIENT_MEDICAL_PROFILES recurring_days and preferred_time. Staff review only; generated records are Pending appointments.</p></div></div>
       <form id="recurring-form" novalidate><div class="form-grid">
-        <div class="form-field span-2"><label>Patient <span class="required">Required</span></label><div id="recurring-patient-select"></div><small class="field-error" aria-live="polite"></small></div>
-        <div class="form-field span-2"><label>Recurring days <span class="required">Required</span></label><div class="checkbox-grid">${days.map((d) => `<label><input type="checkbox" name="recurring_days" value="${esc(WEEKDAY_NAMES[d])}" /> <span>${esc(WEEKDAY_NAMES[d])}</span></label>`).join('')}</div><small class="field-error" aria-live="polite"></small></div>
+        <div class="form-field span-2"><label>Patient <span class="required" title="Required">*</span></label><div id="recurring-patient-select"></div><small class="field-error" aria-live="polite"></small></div>
+        <div class="form-field span-2"><label>Recurring days <span class="required" title="Required">*</span></label><div class="checkbox-grid">${days.map((d) => `<label><input type="checkbox" name="recurring_days" value="${esc(WEEKDAY_NAMES[d])}" /> <span>${esc(WEEKDAY_NAMES[d])}</span></label>`).join('')}</div><small class="field-error" aria-live="polite"></small></div>
         ${selectField({ name: 'preferred_time', label: 'Preferred time', options: slots.map((s) => ({ value: s.id, label: s.display || s.label || s.id })), required: true })}
         ${inputField({ name: 'start_date', label: 'Start date', type: 'date', value: manilaTodayISO(), required: true, min: manilaTodayISO() })}
         ${inputField({ name: 'end_date', label: 'End date', type: 'date', value: addDays(manilaTodayISO(), 30), required: true })}
@@ -749,7 +749,7 @@ async function renderPatientRecord(container, api) {
     return `<div class="panel-stack">
       <section class="card"><div class="card-header"><div><h2>Upload authorized medical file</h2><p>Private authorized-medical-files bucket. Release controls patient visibility.</p></div></div>
         <form id="authorized-file-form" novalidate><div class="form-grid">
-          <div class="form-field span-2"><label for="authorized-file">Medical file <span class="required">Required</span></label><input id="authorized-file" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" required /><small class="field-hint">PDF, JPEG, PNG or WebP; maximum 10 MB.</small><small class="field-error" aria-live="polite"></small></div>
+          <div class="form-field span-2"><label for="authorized-file">Medical file <span class="required" title="Required">*</span></label><input id="authorized-file" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" required /><small class="field-hint">PDF, JPEG, PNG or WebP; maximum 10 MB.</small><small class="field-error" aria-live="polite"></small></div>
           ${checkboxField({ name: 'is_released', label: 'Release to patient now', checked: false })}
           ${textareaField({ name: 'remarks', label: 'Remarks', required: false, rows: 2 })}
         </div><div class="form-actions"><button type="button" class="btn btn-primary" data-upload-authorized>Upload authorized file</button></div></form>

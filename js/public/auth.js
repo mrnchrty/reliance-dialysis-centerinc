@@ -19,7 +19,7 @@ sessionStorage.removeItem('reliance-auth-error');
 
 function passwordField({ name, label, autocomplete }) {
   return `<div class="form-field">
-    <label for="field-${name}">${esc(label)} <span class="required">Required</span></label>
+    <label for="field-${name}">${esc(label)} <span class="required" title="Required">*</span></label>
     <div class="password-wrap">
       <input id="field-${name}" name="${name}" type="password" required autocomplete="${esc(autocomplete)}" minlength="8" placeholder="At least 8 characters" />
       <button type="button" class="password-toggle" data-password-toggle="${name}" aria-label="Show password">Show</button>
