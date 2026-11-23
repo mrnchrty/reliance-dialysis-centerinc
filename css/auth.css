@@ -70,8 +70,11 @@
   .auth-page { grid-template-columns: 1fr; padding: 0 5vw; }
   .auth-visual { display: none; }
   .auth-panel { padding: 1.5rem 0 2.2rem; }
-  .hfoot { flex-direction: column; align-items: flex-start; gap: 2px; font-size: 13px; padding-top: 10px; padding-bottom: 10px; }
+  .hfoot { justify-content: center; gap: 8px 24px; font-size: 13px; padding-top: 12px; padding-bottom: 12px; }
   .hfoot a { white-space: normal; }
+}
+@media (max-width: 640px) {
+  .hfoot { flex-direction: column; align-items: flex-start; gap: 4px; }
 }
 
 /* Sign-up wizard (personal information → account → medical inside the account).
