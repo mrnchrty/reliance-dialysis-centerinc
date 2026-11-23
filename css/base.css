@@ -362,7 +362,7 @@ ul, ol { margin: .5em 0 1em; padding-left: 1.25em; }
 }
 
 /* Site footer: contact strip and copyright bar (shared by landing and login pages). */
-.hfoot { background: linear-gradient(120deg, #0a4fa0, #1d68c4); color: #fff; border-top: 3px solid var(--red); padding: 20px 4vw 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 14px 48px; align-items: start; font-size: 14px; line-height: 1.45; }
+.hfoot { background: transparent; color: #fff; border-top: 3px solid var(--red); padding: 20px 4vw 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 14px 48px; align-items: start; font-size: 14px; line-height: 1.45; }
 .landing-footer .hfoot { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .hfoot a { display: flex; align-items: flex-start; gap: 12px; color: #fff; text-decoration: none; min-width: 0; }
 .hfoot a:hover span { text-decoration: underline; text-underline-offset: 3px; }
@@ -370,7 +370,8 @@ ul, ol { margin: .5em 0 1em; padding-left: 1.25em; }
 .hfoot svg { width: 20px; height: 20px; flex: none; margin-top: 1px; stroke: #fff; fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .hfoot svg.hf-fb { fill: #fff; stroke: none; }
 .hfoot a span { min-width: 0; overflow-wrap: anywhere; }
-.footer-bottom { background: #093f82; color: #DDEBFA; font-size: 12.5px; padding: 12px 4vw; display: flex; flex-direction: column; gap: 4px; }
+.footer-bottom { background: transparent; color: #DDEBFA; font-size: 12.5px; padding: 12px 4vw; display: flex; flex-direction: column; gap: 4px; border-top: 1px solid rgba(255, 255, 255, .18); }
+.landing-footer { background: linear-gradient(120deg, #0a4fa0, #1d68c4); }
 .landing-footer .footer-bottom { padding-right: min(300px, 36vw); }
 @media (max-width: 820px) {
   .landing-footer .hfoot { grid-template-columns: minmax(0, 1fr); }
