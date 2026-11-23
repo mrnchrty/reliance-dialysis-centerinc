@@ -1,9 +1,10 @@
 // Public Supabase Auth: login, patient registration, forgot and reset password.
 import { $, $$, esc, inputField, textareaField } from '../core/dom.js';
+import { personalProfileFields, readPersonalForm, bindOtherFields, savePersonalProfile } from '../core/forms.js';
 import { getSupabase, getSession } from '../core/supabase.js';
 import {
   registerPatient, signIn, sendPasswordReset, updatePassword,
-  loadRoleContext, redirectByRole, safeRedirectTarget, PANEL_PATHS
+  loadRoleContext, redirectByRole, safeRedirectTarget, PANEL_PATHS, completePendingPersonalProfile
 } from '../core/auth.js';
 import { toast, validateForm, setFormMessage, withButton } from '../core/ui.js';
 
@@ -12,6 +13,8 @@ const params = new URLSearchParams(location.search);
 const redirect = params.get('redirect') || '';
 const initialMode = params.get('mode') || 'login';
 const authError = sessionStorage.getItem('reliance-auth-error');
+const ONBOARDING_KEY = 'reliance-onboarding';
+let registerPersonal = null;
 sessionStorage.removeItem('reliance-auth-error');
 
 function passwordField({ name, label, autocomplete }) {
@@ -48,17 +51,6 @@ function shell({ title, subtitle, body, tabs = '' }) {
     ${body}
     <div class="auth-note">Passwords are stored only by Supabase Auth. Application tables never store passwords. Roles are resolved from protected STAFF and PATIENTS records.</div>`;
   bindPasswordToggles(root);
-}
-
-function registerBody() {
-  return `<form class="auth-form" id="register-form" novalidate>
-    ${inputField({ name: 'full_name', label: 'Full name', required: true, autocomplete: 'name', placeholder: 'As written on your identification' })}
-    ${inputField({ name: 'email', label: 'Email address', type: 'email', required: true, autocomplete: 'email', placeholder: 'name@example.com' })}
-    ${passwordField({ name: 'password', label: 'Password', autocomplete: 'new-password' })}
-    ${passwordField({ name: 'confirm_password', label: 'Confirm password', autocomplete: 'new-password' })}
-    <button class="btn btn-primary" type="submit">Create Account</button>
-    <div class="auth-links"><span>Already have an account?</span><a href="/public/auth.html?mode=login${redirect ? `&redirect=${encodeURIComponent(redirect)}` : ''}">Log In</a></div>
-  </form>`;
 }
 
 function forgotBody() {
@@ -106,22 +98,6 @@ function loginView() {
   bindPasswordToggles(root);
 }
 
-function tabs(active) {
-  return `<div class="auth-tabs" role="tablist" aria-label="Authentication">
-    <button type="button" class="${active === 'login' ? 'active' : ''}" data-mode="login">Log In</button>
-    <button type="button" class="${active === 'register' ? 'active' : ''}" data-mode="register">Register</button>
-  </div>`;
-}
-
-function bindTabs() {
-  $$('[data-mode]', root).forEach((button) => button.addEventListener('click', () => {
-    const query = new URLSearchParams();
-    if (button.dataset.mode !== 'login') query.set('mode', button.dataset.mode);
-    if (redirect) query.set('redirect', redirect);
-    location.href = `/public/auth.html${query.toString() ? `?${query}` : ''}`;
-  }));
-}
-
 async function handleLogin(form) {
   if (!validateForm(form)) return;
   const data = new FormData(form);
@@ -134,37 +110,95 @@ async function handleLogin(form) {
       await client.auth.signOut();
       throw new Error('No active patient or staff record was found for this account. Contact the center administrator.');
     }
+    const onboarding = await completePendingPersonalProfile(context);
+    if (onboarding) sessionStorage.setItem(ONBOARDING_KEY, onboarding);
     toast(`Welcome, ${context.displayName}.`, 'success');
     await redirectByRole(context, redirect);
   }, { label: 'Logging in…', errorPrefix: '' });
 }
 
+function registerPersonalView() {
+  const loginHref = `/public/auth.html?mode=login${redirect ? `&redirect=${encodeURIComponent(redirect)}` : ''}`;
+  root.innerHTML = `
+    <h1>Create patient account</h1>
+    <p class="auth-sub">Step 1 of 2 · Personal information</p>
+    <div class="mini-stepper"><span class="active">1. Personal</span><span>2. Email and password</span></div>
+    <form class="auth-form" id="register-personal-form" novalidate>
+      ${personalProfileFields(registerPersonal || {}, { includeEmail: false })}
+      <button class="btn btn-primary auth-submit" type="submit">Continue</button>
+    </form>
+    <div class="auth-links"><span>Already have an account?</span><a href="${loginHref}">Log In</a></div>`;
+  bindOtherFields(root);
+  $('#register-personal-form', root).addEventListener('submit', (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    if (!validateForm(form)) return;
+    registerPersonal = readPersonalForm(form);
+    registerAccountView();
+  });
+}
+
+function registerAccountView() {
+  root.innerHTML = `
+    <h1>Create patient account</h1>
+    <p class="auth-sub">Step 2 of 2 · Email and password</p>
+    <div class="mini-stepper"><span class="done">1. Personal</span><span class="active">2. Email and password</span></div>
+    <form class="auth-form" id="register-form" novalidate>
+      ${inputField({ name: 'email', label: 'Email', type: 'email', required: true, autocomplete: 'email', placeholder: 'you@example.com' })}
+      ${passwordField({ name: 'password', label: 'Password', autocomplete: 'new-password' })}
+      ${passwordField({ name: 'confirm_password', label: 'Confirm password', autocomplete: 'new-password' })}
+      <div class="auth-actions">
+        <button type="button" class="btn btn-secondary" data-back-personal>Back</button>
+        <button class="btn btn-primary" type="submit">Create account</button>
+      </div>
+    </form>
+    <div class="auth-note">Passwords are stored only by Supabase Auth. Application tables never store passwords.</div>`;
+  bindPasswordToggles(root);
+  $('[data-back-personal]', root).addEventListener('click', registerPersonalView);
+  $('#register-form', root).addEventListener('submit', (event) => {
+    event.preventDefault();
+    handleRegister(event.currentTarget).catch((e) => setFormMessage(event.currentTarget, e.message, 'error'));
+  });
+}
+
 async function handleRegister(form) {
   if (!validateForm(form)) return;
+  if (!registerPersonal) { registerPersonalView(); return; }
   const data = new FormData(form);
   if (String(data.get('password')) !== String(data.get('confirm_password'))) {
     setFormMessage(form, 'Passwords do not match.', 'error');
     return;
   }
+  const personal = registerPersonal;
   const button = form.querySelector('button[type="submit"]');
   await withButton(button, async () => {
     const result = await registerPatient({
-      fullName: String(data.get('full_name')),
+      fullName: personal.full_name,
       email: String(data.get('email')),
-      password: String(data.get('password'))
+      password: String(data.get('password')),
+      personal
     });
     if (result.session) {
       const context = await loadRoleContext();
-      if (context?.role) {
-        toast('Account created. Complete your personal and medical profiles to book.', 'success');
-        await redirectByRole(context, redirect || `${PANEL_PATHS.patient}#book-appointment`);
+      if (context?.role === 'patient') {
+        let onboarding = 'medical';
+        try {
+          await savePersonalProfile(context, personal);
+        } catch {
+          onboarding = 'personal';
+        }
+        sessionStorage.setItem(ONBOARDING_KEY, onboarding);
+        registerPersonal = null;
+        toast('Account created. Next, complete your medical profile.', 'success');
+        await redirectByRole(context, redirect || PANEL_PATHS.patient);
         return;
       }
     }
+    registerPersonal = null;
     shell({
       title: 'Account created',
       subtitle: 'Your patient account was created through Supabase Auth.',
-      body: `<div class="auth-success"><span class="state-icon" aria-hidden="true">✓</span><h2>Check your email</h2><p>If email confirmation is enabled, confirm your account and then log in. After login, complete your personal and medical profiles before booking.</p><a class="btn btn-primary" href="/public/auth.html?mode=login${redirect ? `&redirect=${encodeURIComponent(redirect)}` : ''}">Go to Log In</a></div>`
+      body: `<div class="auth-success"><span class="state-icon" aria-hidden="true">✓</span><h2>Check your email</h2><p>If email confirmation is enabled, confirm your account and then log in. After login, you will complete your medical profile before booking.</p><a class="btn btn-primary" href="/public/auth.html?mode=login">Go to Log In</a></div>`
     });
   }, { label: 'Creating account…' });
 }
@@ -213,9 +247,7 @@ async function init() {
     }
 
     if (initialMode === 'register') {
-      shell({ title: 'Create patient account', subtitle: 'Register with Supabase Auth, then complete your personal and medical profiles.', body: registerBody(), tabs: tabs('register') });
-      bindTabs();
-      $('#register-form').addEventListener('submit', (event) => { event.preventDefault(); handleRegister(event.currentTarget).catch((e) => setFormMessage(event.currentTarget, e.message, 'error')); });
+      registerPersonalView();
     } else if (initialMode === 'forgot') {
       shell({ title: 'Forgot password', subtitle: 'Enter your account email to receive a secure Supabase Auth reset link.', body: forgotBody() });
       $('#forgot-form').addEventListener('submit', (event) => { event.preventDefault(); handleForgot(event.currentTarget).catch((e) => setFormMessage(event.currentTarget, e.message, 'error')); });

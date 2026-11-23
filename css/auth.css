@@ -34,6 +34,11 @@
 .auth-row { display: flex; justify-content: flex-end; margin: -.2rem 0 0; font-size: 13.5px; }
 .auth-row a { font-weight: 600; color: var(--blue); }
 .auth-form > .auth-submit { width: 100%; margin-top: .5rem; padding: 13px 20px; font-size: 15px; border-radius: 12px; }
+.auth-card .form-grid { grid-template-columns: 1fr; gap: .8rem; }
+.auth-card .form-field { margin: 0; }
+.auth-card .mini-stepper { margin-bottom: .85rem; }
+.auth-actions { display: flex; gap: 10px; margin-top: .5rem; }
+.auth-actions .btn { flex: 1; padding: 13px 20px; font-size: 15px; border-radius: 12px; }
 .auth-alt { margin: .9rem 0 0; text-align: center; font-size: 14px; color: var(--muted); }
 .auth-alt a { font-weight: 600; color: var(--blue); }
 

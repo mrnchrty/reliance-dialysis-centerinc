@@ -1,5 +1,6 @@
 // Supabase Auth + protected role resolution. Roles come only from STAFF.
 import { getSupabase, getSession, getUser, ApiError } from './supabase.js';
+import { savePersonalProfile } from './forms.js';
 
 export const PANEL_PATHS = {
   patient: '/patient/',
@@ -95,13 +96,13 @@ export async function redirectByRole(context, fallbackRedirect = '') {
   location.replace(safeRedirectTarget(fallbackRedirect, context.role));
 }
 
-export async function registerPatient({ fullName, email, password }) {
+export async function registerPatient({ fullName, email, password, personal = null }) {
   const client = await getSupabase();
   const { data, error } = await client.auth.signUp({
     email: email.trim().toLowerCase(),
     password,
     options: {
-      data: { full_name: fullName.trim(), intended_role: 'patient' },
+      data: { full_name: fullName.trim(), intended_role: 'patient', ...(personal ? { personal_profile: personal } : {}) },
       emailRedirectTo: `${location.origin}/public/auth.html?mode=login&confirmed=1`
     }
   });
@@ -140,4 +141,18 @@ export async function signOut() {
 
 export async function getActiveSession() {
   return getSession();
+}
+
+// Personal details entered during sign-up are kept in the account data until the
+// first login after email confirmation. Returns the onboarding step to open next
+// ('medical' when saved, 'personal' when saving failed) or null when nothing is pending.
+export async function completePendingPersonalProfile(context) {
+  const pending = context?.user?.user_metadata?.personal_profile;
+  if (context?.role !== 'patient' || !pending || context.patient?.date_of_birth) return null;
+  try {
+    await savePersonalProfile(context, pending);
+    return 'medical';
+  } catch {
+    return 'personal';
+  }
 }

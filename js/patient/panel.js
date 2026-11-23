@@ -18,6 +18,9 @@ import {
   rawHtml, renderSectionHeader, renderStatCard, validateForm, setFormMessage, withButton, showLoading
 } from '../core/ui.js';
 import { printAppointmentReport } from '../core/reports.js';
+import { openProfileModal } from '../core/profile.js';
+
+const ONBOARDING_KEY = 'reliance-onboarding';
 
 const SIDEBAR = [
   { id: 'dashboard', label: 'Dashboard', icon: '▦' },
@@ -668,6 +671,10 @@ async function init() {
       'my-records': { render: renderMyRecords }
     }
   });
+  // First visit after sign-up: continue with the personal (if it could not be saved) or medical profile step.
+  const onboarding = sessionStorage.getItem(ONBOARDING_KEY);
+  sessionStorage.removeItem(ONBOARDING_KEY);
+  if (onboarding) openProfileModal(context, { startStep: onboarding === 'personal' ? 1 : 2 });
 }
 
 init().catch((error) => {

@@ -70,10 +70,10 @@ export function bindOtherFields(root) {
   }
 }
 
-export function personalProfileFields(patient = {}) {
+export function personalProfileFields(patient = {}, { includeEmail = true } = {}) {
   const sex = patient.sex || '';
   return `<div class="form-grid">
-    ${inputField({ name: 'email', label: 'Account email', value: patient.email || '', required: false, attrs: 'readonly', hint: 'Account email is managed through Supabase Auth.' })}
+    ${includeEmail ? inputField({ name: 'email', label: 'Account email', value: patient.email || '', required: false, attrs: 'readonly', hint: 'Account email is managed through Supabase Auth.' }) : ''}
     ${inputField({ name: 'full_name', label: 'Full name', value: patient.full_name || '', required: true, placeholder: 'As written on your identification', autocomplete: 'name' })}
     ${inputField({ name: 'date_of_birth', label: 'Date of birth', type: 'date', value: patient.date_of_birth || '', required: true, max: manilaTodayISO() })}
     <div class="form-field">
