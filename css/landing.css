@@ -79,13 +79,6 @@
 
 /* ----- Footer: reference link strip (blue gradient, red top rule) + copyright line ----- */
 .landing-footer { color: #fff; }
-.hfoot { background: linear-gradient(120deg, #0a4fa0, #1d68c4); color: #fff; border-top: 3px solid var(--red); padding: 14px 4vw; display: flex; flex-wrap: wrap; gap: 8px 36px; align-items: center; justify-content: space-between; font-size: 14px; }
-.hfoot a { display: inline-flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; min-width: 0; white-space: nowrap; padding: 4px 0; }
-.hfoot a:hover span { text-decoration: underline; text-underline-offset: 3px; }
-.hfoot a:focus-visible { outline-color: #fff; border-radius: 6px; }
-.hfoot svg { width: 22px; height: 22px; flex: none; stroke: #fff; fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.hfoot span { overflow: hidden; text-overflow: ellipsis; }
-.footer-bottom { background: #093f82; color: #DDEBFA; font-size: .78rem; padding: 10px min(300px, 36vw) 10px 4vw; display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
 
 
 @media (max-width: 980px) {
@@ -101,8 +94,6 @@
     -webkit-mask-image: linear-gradient(180deg, transparent 0, rgba(0,0,0,.4) 14%, #000 40%, #000 92%, transparent 100%), linear-gradient(90deg, transparent 0, #000 8%, #000 92%, transparent 100%);
     mask-image: linear-gradient(180deg, transparent 0, rgba(0,0,0,.4) 14%, #000 40%, #000 92%, transparent 100%), linear-gradient(90deg, transparent 0, #000 8%, #000 92%, transparent 100%);
   }
-  .hfoot { justify-content: center; gap: 8px 24px; font-size: 13px; padding-top: 12px; padding-bottom: 12px; }
-  .hfoot a { white-space: normal; }
 }
 @media (max-width: 640px) {
   .landing-nav { padding: .55rem .85rem; gap: .6rem; }
@@ -113,8 +104,6 @@
   .lp-b .btn-primary, .lp-b .btn-secondary.pill { width: 100%; justify-content: center; padding: 13px 22px; font-size: 15px; }
   .mission-grid, .service-grid, .about-photos { grid-template-columns: 1fr; }
   .about-photos img:first-child { margin-top: 0; }
-  .hfoot { flex-direction: column; align-items: flex-start; gap: 4px; }
-  .footer-bottom { flex-direction: column; padding-right: 4vw; }
 }
 
 /* ----- How to Book: infographic timeline (five stages, alternating above / below the bar) ----- */

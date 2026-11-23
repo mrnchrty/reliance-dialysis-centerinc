@@ -59,22 +59,13 @@
 
 /* Footer: same blue link strip as the landing page */
 .auth-footer { color: #fff; }
-.hfoot { background: linear-gradient(120deg, #0a4fa0, #1d68c4); color: #fff; border-top: 3px solid var(--red); padding: 14px 4vw; display: flex; flex-wrap: wrap; gap: 8px 36px; align-items: center; justify-content: space-between; font-size: 14px; }
-.hfoot a { display: inline-flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; min-width: 0; white-space: nowrap; padding: 4px 0; }
-.hfoot a:hover span { text-decoration: underline; text-underline-offset: 3px; }
-.hfoot a:focus-visible { outline-color: #fff; border-radius: 6px; }
-.hfoot svg { width: 22px; height: 22px; flex: none; stroke: #fff; fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.hfoot span { overflow: hidden; text-overflow: ellipsis; }
 
 @media (max-width: 860px) {
   .auth-page { grid-template-columns: 1fr; padding: 0 5vw; }
   .auth-visual { display: none; }
   .auth-panel { padding: 1.5rem 0 2.2rem; }
-  .hfoot { justify-content: center; gap: 8px 24px; font-size: 13px; padding-top: 12px; padding-bottom: 12px; }
-  .hfoot a { white-space: normal; }
 }
 @media (max-width: 640px) {
-  .hfoot { flex-direction: column; align-items: flex-start; gap: 4px; }
 }
 
 /* Sign-up wizard (personal information → account → medical inside the account).
