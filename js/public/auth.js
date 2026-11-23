@@ -79,12 +79,12 @@ function loginView() {
     ${params.get('confirmed') === '1' ? '<div class="form-message form-message-success">Email confirmed. You can now log in.</div>' : ''}
     <form class="auth-form" id="login-form" novalidate>
       <div class="form-field">
-        <label for="field-email">Email</label>
+        <label for="field-email">Email <span class="required" title="Required">*</span></label>
         <input id="field-email" name="email" type="email" required autocomplete="email" placeholder="you@example.com" />
         <small class="field-error" aria-live="polite"></small>
       </div>
       <div class="form-field">
-        <label for="field-password">Password</label>
+        <label for="field-password">Password <span class="required" title="Required">*</span></label>
         <div class="password-wrap">
           <input id="field-password" name="password" type="password" required autocomplete="current-password" placeholder="Enter your password" />
           <button type="button" class="password-toggle" data-password-toggle="password" aria-label="Show password">Show</button>

@@ -63,9 +63,11 @@ function sendFile(res, filePath, req) {
   const ext = path.extname(filePath).toLowerCase();
   const type = mimeTypes[ext] || 'application/octet-stream';
   const isHtml = ext === '.html';
+  const isCode = ['.js', '.mjs', '.css'].includes(ext);
   res.writeHead(200, {
     'Content-Type': type,
-    'Cache-Control': isHtml ? 'no-store' : 'public, max-age=3600',
+    // Scripts and styles are revalidated on every load so edits show up without a stale cache.
+    'Cache-Control': isHtml ? 'no-store' : isCode ? 'no-cache' : 'public, max-age=3600',
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'strict-origin-when-cross-origin'
   });
