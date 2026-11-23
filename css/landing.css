@@ -9,7 +9,8 @@
 .landing-links a:hover { background: var(--blue-pale); color: var(--blue); text-decoration: none; }
 .landing-links a.active { color: var(--red); background: #fdf1f1; }
 .landing-links a.btn-login { margin-left: 8px; padding: 10px 20px; border-radius: 99px; background: var(--blue); color: #fff; font-weight: 600; }
-.landing-links a.btn-login:hover { background: var(--blue-dark); color: #fff; }
+.landing-links a.btn-login, .landing-links a.btn-login:hover, .landing-links a.btn-login:focus-visible { color: #fff; }
+.landing-links a.btn-login:hover { background: var(--blue-dark); }
 .mobile-nav-toggle { display: none; }
 .landing-main section { scroll-margin-top: 80px; }
 
