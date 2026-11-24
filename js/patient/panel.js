@@ -365,23 +365,25 @@ async function renderDashboard(container, api) {
 async function renderBookAppointment(container, api) {
   showLoading(container, 'Loading booking workspace…');
   const data = await loadPatientData(api.context);
+  const today = parseISODate(manilaTodayISO());
   const state = {
     step: 1,
-    month: monthDate(parseISODate(manilaTodayISO()).getUTCFullYear(), parseISODate(manilaTodayISO()).getUTCMonth()),
+    month: monthDate(today.getUTCFullYear(), today.getUTCMonth()),
     availability: null,
     selectedDate: '',
     selectedSlot: '',
-    notes: '',
     submitted: null
   };
-  const steps = ['Complete Profile', 'Select Appointment Date', 'Select Preferred Time', 'Submit Required Documents', 'Review and Submit'];
+  const steps = ['Documents', 'Date', 'Shift', 'Done'];
 
   async function ensureAvailability() {
-    const year = state.month.getUTCFullYear();
-    const month = state.month.getUTCMonth();
-    const loaded = await loadAvailabilityForMonth(year, month);
+    const loaded = await loadAvailabilityForMonth(state.month.getUTCFullYear(), state.month.getUTCMonth());
     state.availability = loaded.availability;
-    state.config = loaded.config;
+    if (loaded.config) data.config = loaded.config;
+  }
+
+  async function refreshData() {
+    Object.assign(data, await loadPatientData(api.context));
   }
 
   function stepper() {
@@ -392,107 +394,108 @@ async function renderBookAppointment(container, api) {
     }).join('')}</div>`;
   }
 
-  function wizardShell(body, { nextLabel = 'Continue', nextDisabled = false, showBack = true, submit = false } = {}) {
+  function wizardShell(body, actions) {
     return `<section class="card wizard-card">
-      <div class="card-header"><div><h2>New appointment request</h2><p>Saved profile information is reused. Patients select a preferred time only; staff assigns machines.</p></div></div>
+      <div class="card-header"><div><h2>New appointment request</h2><p>Upload the required documents, choose a date and shift, then request your schedule. Staff assigns the machine after verification.</p></div></div>
       ${stepper()}
       ${body}
-      <div class="wizard-actions">
-        <button type="button" class="btn btn-secondary" data-step-back ${state.step === 1 || !showBack ? 'disabled' : ''}>Back</button>
-        ${submit ? `<button type="button" class="btn btn-primary" data-step-submit ${nextDisabled ? 'disabled' : ''}>Submit appointment request</button>` : `<button type="button" class="btn btn-primary" data-step-next ${nextDisabled ? 'disabled' : ''}>${esc(nextLabel)}</button>`}
-      </div>
+      <div class="wizard-actions">${actions}</div>
     </section>`;
   }
 
-  function renderStep1() {
+  function renderDocumentsStep() {
     const completion = renderProfileCompletion(data.patient, data.medical, data.config);
-    return wizardShell(`
-      ${completion.html}
-      <div class="notice notice-info">Personal profile is saved first, then medical profile. Incomplete or outdated information can be updated here before booking.</div>
-      <div class="inline-actions">
-        <button type="button" class="btn btn-secondary" data-edit-profile="1">Update personal profile</button>
-        <button type="button" class="btn btn-secondary" data-edit-profile="2">Update medical profile</button>
-      </div>
-    `, { nextDisabled: !completion.complete, nextLabel: 'Continue to date selection' });
-  }
-
-  function renderStep2() {
-    const holder = '<div id="availability-calendar"></div>';
-    return wizardShell(`
-      <p class="muted">The calendar shows live Supabase capacity. Past dates, Sundays and dates with no available machine capacity are disabled.</p>
-      ${holder}
-      ${state.selectedDate ? `<div class="notice notice-success">Selected date: <strong>${esc(formatDate(state.selectedDate, true))}</strong></div>` : ''}
-    `, { nextDisabled: !state.selectedDate, nextLabel: 'Continue to time selection' });
-  }
-
-  function renderStep3() {
-    const map = availabilityByDate(state.availability);
-    const dateInfo = map.get(state.selectedDate);
-    return wizardShell(`
-      <p class="muted">Selected date: <strong>${esc(formatDate(state.selectedDate, true))}</strong>. Choose one preferred time window.</p>
-      <div id="time-slot-picker"></div>
-      ${state.selectedSlot ? `<div class="notice notice-success">Preferred time: <strong>${esc(slotDisplay(data.config, state.selectedSlot))}</strong></div>` : ''}
-    `, { nextDisabled: !state.selectedSlot, nextLabel: 'Continue to documents' });
-  }
-
-  function renderStep4() {
     const readiness = documentReadiness(data.config, data.documents);
     const ready = readiness.every((r) => r.submitted);
+    const names = readiness.map((r) => prettyDocumentType(r.type)).join(' and ');
     return wizardShell(`
-      <p class="muted">Upload the four required categories. Previously verified documents remain usable unless staff marks them outdated, rejected, or in need of correction.</p>
-      <div class="document-list">${readiness.map((r) => documentUploadCard({ type: r.type, readiness: r, context: api.context, config: data.config })).join('')}</div>
-      ${ready ? '<div class="notice notice-success">All required categories have a current submitted document.</div>' : '<div class="notice notice-warning">At least one required category still needs a current submitted document.</div>'}
-    `, { nextDisabled: !ready, nextLabel: 'Continue to review' });
+      ${completion.complete ? '' : `<div class="notice notice-warning">Complete your personal and medical profiles before requesting a schedule.</div>
+        <div class="inline-actions">
+          <button type="button" class="btn btn-secondary" data-edit-profile="1">Update personal profile</button>
+          <button type="button" class="btn btn-secondary" data-edit-profile="2">Update medical profile</button>
+        </div>`}
+      <div class="notice notice-info">Upload ${esc(names)} to continue. PDF, JPG, or PNG files. Blood typing and applicable PhilHealth documents can be added later from My Records.</div>
+      <div class="document-list" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1rem">${readiness.map((r) => documentUploadCard({ type: r.type, readiness: r, context: api.context, config: data.config })).join('')}</div>
+      ${ready ? '<div class="notice notice-success">All required documents are submitted.</div>' : ''}
+    `, `<button type="button" class="btn btn-secondary" data-step-cancel>Cancel</button>
+       <button type="button" class="btn btn-primary" data-step-next ${ready && completion.complete ? '' : 'disabled'}>Continue to choose a date</button>`);
   }
 
-  function renderStep5() {
-    const readiness = documentReadiness(data.config, data.documents);
+  function renderDateStep() {
     return wizardShell(`
-      <div class="summary-card">
-        <h3>Review and submit</h3>
-        ${renderKeyValue([
-          ['Patient', data.patient.full_name],
-          ['Requested date', formatDate(state.selectedDate, true)],
-          ['Preferred time', slotDisplay(data.config, state.selectedSlot)],
-          ['Documents', `${readiness.filter((r) => r.submitted).length} of ${readiness.length} categories submitted`],
-          ['Machine assignment', 'Staff only after document verification']
-        ])}
-      </div>
+      <p class="muted">The calendar shows live capacity. Past dates, Sundays and fully booked dates are disabled.</p>
+      <div id="availability-calendar"></div>
+      ${state.selectedDate ? `<div class="notice notice-success">Selected date: <strong>${esc(formatDate(state.selectedDate, true))}</strong></div>` : ''}
+    `, `<button type="button" class="btn btn-secondary" data-step-back>Back</button>
+       <button type="button" class="btn btn-primary" data-step-next ${state.selectedDate ? '' : 'disabled'}>Continue to choose a shift</button>`);
+  }
+
+  function renderShiftStep() {
+    return wizardShell(`
+      <p class="muted">Selected date: <strong>${esc(formatDate(state.selectedDate, true))}</strong>. Choose one shift.</p>
+      <div id="time-slot-picker"></div>
+      ${state.selectedSlot ? `<div class="notice notice-success">Shift: <strong>${esc(slotDisplay(data.config, state.selectedSlot))}</strong></div>` : ''}
       <div class="form-grid" style="margin-top:1rem">
-        ${textareaField({ name: 'notes', label: 'Notes for staff', value: state.notes, required: false, placeholder: 'Optional notes. Do not include urgent medical advice here.', rows: 3, className: 'span-2' })}
+        ${textareaField({ name: 'notes', label: 'Notes for staff', value: '', required: false, placeholder: 'Optional. Do not include urgent medical advice here.', rows: 3, className: 'span-2' })}
       </div>
-    `, { submit: true, nextDisabled: !state.selectedDate || !state.selectedSlot });
+    `, `<button type="button" class="btn btn-secondary" data-step-back>Back</button>
+       <button type="button" class="btn btn-primary" data-step-submit ${state.selectedSlot ? '' : 'disabled'}>Request schedule</button>`);
   }
 
-  function renderSuccess() {
+  function renderDoneStep() {
     return `<section class="card wizard-card">
-      <div class="state-card state-success"><span class="state-icon" aria-hidden="true">✓</span><h3>Appointment request submitted</h3><p>Appointment ${esc(shortId(state.submitted.appointment_id))} is now Pending. Track it below and wait for staff confirmation.</p><button type="button" class="btn btn-primary" data-view="${esc(state.submitted.appointment_id)}">View appointment</button></div>
+      <div class="state-card state-success"><span class="state-icon" aria-hidden="true">✓</span><h3>Schedule request sent</h3><p>Request ${esc(shortId(state.submitted.appointment_id))} is now Pending. Staff will verify your documents and assign a machine.</p></div>
+      <div class="wizard-actions"><button type="button" class="btn btn-primary" data-step-done>Back to my appointments</button></div>
     </section>`;
+  }
+
+  function appointmentsCard() {
+    return `<section class="card">
+      <div class="card-header"><div><h2>My appointments</h2><p>Your requests and their current status.</p></div><button type="button" class="btn btn-secondary btn-small" data-refresh-book>Refresh</button></div>
+      ${renderTable({
+        columns: [
+          { label: 'Date', render: (a) => esc(formatDate(a.requested_date, true)) },
+          { label: 'Shift', render: (a) => esc(slotDisplay(data.config, a.requested_time)) },
+          { label: 'Status', render: (a) => appointmentStatusBadges(a) },
+          { label: 'Actions', className: 'actions', render: (a) => `
+            <button type="button" class="btn btn-secondary btn-small" data-view="${esc(a.appointment_id)}">View</button>
+            ${!a.is_cancelled && a.appointment_status !== 'Rejected' ? `<button type="button" class="btn btn-ghost btn-small" data-reschedule="${esc(a.appointment_id)}">Reschedule</button><button type="button" class="btn btn-ghost btn-small" data-cancel="${esc(a.appointment_id)}">Cancel</button>` : ''}` }
+        ],
+        rows: data.appointments,
+        emptyTitle: 'No appointments yet.',
+        emptyMessage: 'Your requests will appear here.'
+      })}
+    </section>`;
+  }
+
+  function header() {
+    return renderSectionHeader({ eyebrow: 'Patient Panel', title: 'Book Appointment', subtitle: 'Documents, date, shift, then request your schedule.' });
   }
 
   async function render() {
-    const tracker = `
-      <section class="card">
-        <div class="card-header"><div><h2>Appointment tracker</h2><p>Current status, confirmed details, machine, staff remarks and status history.</p></div><button type="button" class="btn btn-secondary btn-small" data-refresh-book>Refresh</button></div>
-        ${appointmentTable(data.appointments)}
-      </section>`;
     if (state.submitted) {
-      container.innerHTML = `${renderSectionHeader({ eyebrow: 'Patient Panel', title: 'Book Appointment', subtitle: 'Complete the required sequence, then track every request.' })}<div class="panel-stack">${renderSuccess()}${tracker}</div>`;
+      container.innerHTML = `${header()}<div class="panel-stack">${renderDoneStep()}${appointmentsCard()}</div>`;
     } else if (state.step === 1) {
-      container.innerHTML = `${renderSectionHeader({ eyebrow: 'Patient Panel', title: 'Book Appointment', subtitle: 'Complete the required sequence, then track every request.' })}<div class="panel-stack">${renderStep1()}${tracker}</div>`;
+      container.innerHTML = `${header()}<div class="panel-stack">${renderDocumentsStep()}${appointmentsCard()}</div>`;
+      const readiness = documentReadiness(data.config, data.documents);
+      bindDocumentUploads(container, {
+        context: api.context,
+        config: data.config,
+        readiness,
+        onUploaded: async () => { await refreshData(); render(); }
+      });
     } else if (state.step === 2) {
-      container.innerHTML = `${renderSectionHeader({ eyebrow: 'Patient Panel', title: 'Book Appointment', subtitle: 'Complete the required sequence, then track every request.' })}<div class="panel-stack">${renderStep2()}${tracker}</div>`;
-      const calendar = $('#availability-calendar', container);
+      container.innerHTML = `${header()}<div class="panel-stack">${renderDateStep()}${appointmentsCard()}</div>`;
       renderAvailabilityCalendar({
-        container: calendar,
+        container: $('#availability-calendar', container),
         monthDate: state.month,
         availability: state.availability,
         selectedDate: state.selectedDate,
         onSelect: (date) => { state.selectedDate = date; state.selectedSlot = ''; render(); },
         onMonthChange: async (nextMonth) => { state.month = nextMonth; await ensureAvailability(); render(); }
       });
-    } else if (state.step === 3) {
-      container.innerHTML = `${renderSectionHeader({ eyebrow: 'Patient Panel', title: 'Book Appointment', subtitle: 'Complete the required sequence, then track every request.' })}<div class="panel-stack">${renderStep3()}${tracker}</div>`;
+    } else {
+      container.innerHTML = `${header()}<div class="panel-stack">${renderShiftStep()}${appointmentsCard()}</div>`;
       const map = availabilityByDate(state.availability);
       renderTimeSlotPicker({
         container: $('#time-slot-picker', container),
@@ -501,41 +504,18 @@ async function renderBookAppointment(container, api) {
         selectedTime: state.selectedSlot,
         onSelect: (slot) => { state.selectedSlot = slot; render(); }
       });
-    } else if (state.step === 4) {
-      container.innerHTML = `${renderSectionHeader({ eyebrow: 'Patient Panel', title: 'Book Appointment', subtitle: 'Complete the required sequence, then track every request.' })}<div class="panel-stack">${renderStep4()}${tracker}</div>`;
-      const readiness = documentReadiness(data.config, data.documents);
-      bindDocumentUploads(container, {
-        context: api.context,
-        config: data.config,
-        readiness,
-        onUploaded: async () => {
-          const fresh = await loadPatientData(api.context);
-          Object.assign(data, fresh);
-          render();
-        }
-      });
-    } else {
-      container.innerHTML = `${renderSectionHeader({ eyebrow: 'Patient Panel', title: 'Book Appointment', subtitle: 'Complete the required sequence, then track every request.' })}<div class="panel-stack">${renderStep5()}${tracker}</div>`;
     }
 
     $$('[data-edit-profile]', container).forEach((button) => button.addEventListener('click', () => api.openProfile({ startStep: Number(button.dataset.editProfile) })));
+    $('[data-step-cancel]', container)?.addEventListener('click', () => { state.selectedDate = ''; state.selectedSlot = ''; render(); });
     $('[data-step-back]', container)?.addEventListener('click', () => { state.step = Math.max(1, state.step - 1); render(); });
     $('[data-step-next]', container)?.addEventListener('click', async () => {
-      if (state.step === 1) {
-        const completion = renderProfileCompletion(data.patient, data.medical, data.config);
-        if (!completion.complete) { toast('Complete personal and medical profiles before booking.', 'error'); return; }
-      }
-      if (state.step === 4) {
-        const readiness = documentReadiness(data.config, data.documents);
-        if (!readiness.every((r) => r.submitted)) { toast('Submit all required documents before review.', 'error'); return; }
-      }
-      state.step = Math.min(5, state.step + 1);
+      state.step = Math.min(4, state.step + 1);
       if (state.step === 2 && !state.availability) await ensureAvailability();
       render();
     });
     $('[data-step-submit]', container)?.addEventListener('click', async (event) => {
       const notes = $('textarea[name="notes"]', container)?.value || '';
-      state.notes = notes;
       await withButton(event.currentTarget, async () => {
         const result = await rpc('create_appointment_request', {
           p_requested_date: state.selectedDate,
@@ -543,17 +523,16 @@ async function renderBookAppointment(container, api) {
           p_notes: String(notes).trim() || null
         });
         state.submitted = result;
-        const fresh = await loadPatientData(api.context);
-        Object.assign(data, fresh);
-        toast('Appointment request submitted. Staff will verify documents and assign a machine.', 'success');
+        await refreshData();
+        state.step = 4;
+        toast('Schedule request sent. Staff will verify documents and assign a machine.', 'success');
         render();
-      }, { label: 'Submitting…' });
+      }, { label: 'Requesting…' });
     });
-    $('[data-refresh-book]', container)?.addEventListener('click', async () => {
-      const fresh = await loadPatientData(api.context);
-      Object.assign(data, fresh);
-      render();
+    $('[data-step-done]', container)?.addEventListener('click', () => {
+      state.submitted = null; state.step = 1; state.selectedDate = ''; state.selectedSlot = ''; render();
     });
+    $('[data-refresh-book]', container)?.addEventListener('click', async () => { await refreshData(); render(); });
     bindAppointmentActions(container, data.appointments, api);
   }
 
