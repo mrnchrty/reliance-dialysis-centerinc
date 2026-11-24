@@ -374,6 +374,13 @@ function trackedAppointment(appointments = []) {
   return list.find((a) => !a.is_cancelled && TRACKER_STAGES.some((stage) => stage.status === a.appointment_status)) || list[0] || null;
 }
 
+// An open request blocks new bookings until it is completed, cancelled, or rejected.
+function hasActiveAppointment(appointments = [], todayISO = manilaTodayISO()) {
+  return appointments.some((a) => !a.is_cancelled
+    && TRACKER_STAGES.some((stage) => stage.status === a.appointment_status)
+    && String(a.confirmed_date || a.requested_date || '') >= todayISO);
+}
+
 function stageTimestamp(appt, status) {
   const entry = (appt.status_history || []).find((item) => item.status === status);
   return entry?.timestamp ? formatDateTime(entry.timestamp) : '';
@@ -538,6 +545,9 @@ async function renderBookAppointment(container, api) {
   async function render() {
     if (state.submitted) {
       container.innerHTML = `${header()}<div class="panel-stack">${renderDoneStep()}${trackerCard()}${appointmentsCard()}</div>`;
+    } else if (hasActiveAppointment(data.appointments)) {
+      // Booking steps are hidden while a request is open; the tracker and reschedule stay visible.
+      container.innerHTML = `${header()}<div class="panel-stack"><div class="notice notice-info">You already have an open appointment request. You can book again once it is completed, cancelled, or rejected.</div>${trackerCard()}${appointmentsCard()}</div>`;
     } else if (state.step === 1) {
       container.innerHTML = `${header()}<div class="panel-stack">${renderDateStep()}${trackerCard()}${appointmentsCard()}</div>`;
       if (profileComplete()) {
