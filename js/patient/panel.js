@@ -374,7 +374,8 @@ async function renderBookAppointment(container, api) {
     selectedSlot: '',
     submitted: null
   };
-  const steps = ['Documents', 'Date', 'Shift', 'Done'];
+  // Order: 1 Date, 2 Shift, 3 Documents, 4 Done.
+  const steps = ['Date', 'Shift', 'Documents', 'Done'];
 
   async function ensureAvailability() {
     const loaded = await loadAvailabilityForMonth(state.month.getUTCFullYear(), state.month.getUTCMonth());
@@ -384,6 +385,10 @@ async function renderBookAppointment(container, api) {
 
   async function refreshData() {
     Object.assign(data, await loadPatientData(api.context));
+  }
+
+  function profileComplete() {
+    return renderProfileCompletion(data.patient, data.medical, data.config).complete;
   }
 
   function stepper() {
@@ -396,17 +401,16 @@ async function renderBookAppointment(container, api) {
 
   function wizardShell(body, actions) {
     return `<section class="card wizard-card">
-      <div class="card-header"><div><h2>New appointment request</h2><p>Upload the required documents, choose a date and shift, then request your schedule. Staff assigns the machine after verification.</p></div></div>
+      <div class="card-header"><div><h2>New appointment request</h2><p>Choose a date and shift, upload the required documents, then request your schedule. Staff assigns the machine after verification.</p></div></div>
       ${stepper()}
       ${body}
       <div class="wizard-actions">${actions}</div>
     </section>`;
   }
 
-  function renderDocumentsStep() {
-    const completion = renderProfileCompletion(data.patient, data.medical, data.config);
-    if (!completion.complete) {
-      // Locked: no uploads and no date selection until the profile is complete.
+  function renderDateStep() {
+    if (!profileComplete()) {
+      // Locked until the personal and medical profiles are complete.
       return wizardShell(`
         <div class="state-card state-empty" style="margin:.5rem 0">
           <span class="state-icon" aria-hidden="true">!</span>
@@ -417,27 +421,13 @@ async function renderBookAppointment(container, api) {
             <button type="button" class="btn btn-primary" data-edit-profile="2">Update medical profile</button>
           </div>
         </div>
-      `, `<button type="button" class="btn btn-secondary" data-step-cancel>Cancel</button>
-         <button type="button" class="btn btn-primary" disabled>Continue to choose a date</button>`);
+      `, `<button type="button" class="btn btn-primary" disabled>Continue to choose a shift</button>`);
     }
-    const readiness = documentReadiness(data.config, data.documents);
-    const ready = readiness.every((r) => r.submitted);
-    const names = readiness.map((r) => prettyDocumentType(r.type)).join(' and ');
-    return wizardShell(`
-      <div class="notice notice-info">Upload ${esc(names)} to continue. PDF, JPG, or PNG files. Blood typing and applicable PhilHealth documents can be added later from My Records.</div>
-      <div class="document-list" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1rem">${readiness.map((r) => documentUploadCard({ type: r.type, readiness: r, context: api.context, config: data.config })).join('')}</div>
-      ${ready ? '<div class="notice notice-success">All required documents are submitted.</div>' : ''}
-    `, `<button type="button" class="btn btn-secondary" data-step-cancel>Cancel</button>
-       <button type="button" class="btn btn-primary" data-step-next ${ready ? '' : 'disabled'}>Continue to choose a date</button>`);
-  }
-
-  function renderDateStep() {
     return wizardShell(`
       <p class="muted">The calendar shows live capacity. Past dates, Sundays and fully booked dates are disabled.</p>
       <div id="availability-calendar"></div>
       ${state.selectedDate ? `<div class="notice notice-success">Selected date: <strong>${esc(formatDate(state.selectedDate, true))}</strong></div>` : ''}
-    `, `<button type="button" class="btn btn-secondary" data-step-back>Back</button>
-       <button type="button" class="btn btn-primary" data-step-next ${state.selectedDate ? '' : 'disabled'}>Continue to choose a shift</button>`);
+    `, `<button type="button" class="btn btn-primary" data-step-next ${state.selectedDate ? '' : 'disabled'}>Continue to choose a shift</button>`);
   }
 
   function renderShiftStep() {
@@ -445,11 +435,23 @@ async function renderBookAppointment(container, api) {
       <p class="muted">Selected date: <strong>${esc(formatDate(state.selectedDate, true))}</strong>. Choose one shift.</p>
       <div id="time-slot-picker"></div>
       ${state.selectedSlot ? `<div class="notice notice-success">Shift: <strong>${esc(slotDisplay(data.config, state.selectedSlot))}</strong></div>` : ''}
+    `, `<button type="button" class="btn btn-secondary" data-step-back>Back</button>
+       <button type="button" class="btn btn-primary" data-step-next ${state.selectedSlot ? '' : 'disabled'}>Continue to documents</button>`);
+  }
+
+  function renderDocumentsStep() {
+    const readiness = documentReadiness(data.config, data.documents);
+    const ready = readiness.every((r) => r.submitted);
+    const names = readiness.map((r) => prettyDocumentType(r.type)).join(' and ');
+    return wizardShell(`
+      <div class="notice notice-info">${esc(formatDate(state.selectedDate, true))} · ${esc(slotDisplay(data.config, state.selectedSlot))}. Upload ${esc(names)} to continue. PDF, JPG, or PNG files. Blood typing and applicable PhilHealth documents can be added later from My Records.</div>
+      <div class="document-list" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1rem">${readiness.map((r) => documentUploadCard({ type: r.type, readiness: r, context: api.context, config: data.config })).join('')}</div>
+      ${ready ? '<div class="notice notice-success">All required documents are submitted.</div>' : ''}
       <div class="form-grid" style="margin-top:1rem">
         ${textareaField({ name: 'notes', label: 'Notes for staff', value: '', required: false, placeholder: 'Optional. Do not include urgent medical advice here.', rows: 3, className: 'span-2' })}
       </div>
     `, `<button type="button" class="btn btn-secondary" data-step-back>Back</button>
-       <button type="button" class="btn btn-primary" data-step-submit ${state.selectedSlot ? '' : 'disabled'}>Request schedule</button>`);
+       <button type="button" class="btn btn-primary" data-step-submit ${ready ? '' : 'disabled'}>Request schedule</button>`);
   }
 
   function renderDoneStep() {
@@ -479,32 +481,25 @@ async function renderBookAppointment(container, api) {
   }
 
   function header() {
-    return renderSectionHeader({ eyebrow: 'Patient Panel', title: 'Book Appointment', subtitle: 'Documents, date, shift, then request your schedule.' });
+    return renderSectionHeader({ eyebrow: 'Patient Panel', title: 'Book Appointment', subtitle: 'Date, shift, documents, then request your schedule.' });
   }
 
   async function render() {
     if (state.submitted) {
       container.innerHTML = `${header()}<div class="panel-stack">${renderDoneStep()}${appointmentsCard()}</div>`;
     } else if (state.step === 1) {
-      container.innerHTML = `${header()}<div class="panel-stack">${renderDocumentsStep()}${appointmentsCard()}</div>`;
-      const readiness = documentReadiness(data.config, data.documents);
-      bindDocumentUploads(container, {
-        context: api.context,
-        config: data.config,
-        readiness,
-        onUploaded: async () => { await refreshData(); render(); }
-      });
-    } else if (state.step === 2) {
       container.innerHTML = `${header()}<div class="panel-stack">${renderDateStep()}${appointmentsCard()}</div>`;
-      renderAvailabilityCalendar({
-        container: $('#availability-calendar', container),
-        monthDate: state.month,
-        availability: state.availability,
-        selectedDate: state.selectedDate,
-        onSelect: (date) => { state.selectedDate = date; state.selectedSlot = ''; render(); },
-        onMonthChange: async (nextMonth) => { state.month = nextMonth; await ensureAvailability(); render(); }
-      });
-    } else {
+      if (profileComplete()) {
+        renderAvailabilityCalendar({
+          container: $('#availability-calendar', container),
+          monthDate: state.month,
+          availability: state.availability,
+          selectedDate: state.selectedDate,
+          onSelect: (date) => { state.selectedDate = date; state.selectedSlot = ''; render(); },
+          onMonthChange: async (nextMonth) => { state.month = nextMonth; await ensureAvailability(); render(); }
+        });
+      }
+    } else if (state.step === 2) {
       container.innerHTML = `${header()}<div class="panel-stack">${renderShiftStep()}${appointmentsCard()}</div>`;
       const map = availabilityByDate(state.availability);
       renderTimeSlotPicker({
@@ -514,16 +509,20 @@ async function renderBookAppointment(container, api) {
         selectedTime: state.selectedSlot,
         onSelect: (slot) => { state.selectedSlot = slot; render(); }
       });
+    } else {
+      container.innerHTML = `${header()}<div class="panel-stack">${renderDocumentsStep()}${appointmentsCard()}</div>`;
+      const readiness = documentReadiness(data.config, data.documents);
+      bindDocumentUploads(container, {
+        context: api.context,
+        config: data.config,
+        readiness,
+        onUploaded: async () => { await refreshData(); render(); }
+      });
     }
 
     $$('[data-edit-profile]', container).forEach((button) => button.addEventListener('click', () => api.openProfile({ startStep: Number(button.dataset.editProfile) })));
-    $('[data-step-cancel]', container)?.addEventListener('click', () => { state.selectedDate = ''; state.selectedSlot = ''; render(); });
     $('[data-step-back]', container)?.addEventListener('click', () => { state.step = Math.max(1, state.step - 1); render(); });
-    $('[data-step-next]', container)?.addEventListener('click', async () => {
-      state.step = Math.min(4, state.step + 1);
-      if (state.step === 2 && !state.availability) await ensureAvailability();
-      render();
-    });
+    $('[data-step-next]', container)?.addEventListener('click', () => { state.step = Math.min(3, state.step + 1); render(); });
     $('[data-step-submit]', container)?.addEventListener('click', async (event) => {
       const notes = $('textarea[name="notes"]', container)?.value || '';
       await withButton(event.currentTarget, async () => {
@@ -534,7 +533,6 @@ async function renderBookAppointment(container, api) {
         });
         state.submitted = result;
         await refreshData();
-        state.step = 4;
         toast('Schedule request sent. Staff will verify documents and assign a machine.', 'success');
         render();
       }, { label: 'Requesting…' });
