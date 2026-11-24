@@ -362,6 +362,52 @@ async function renderDashboard(container, api) {
   bindAppointmentActions(container, appointments, api);
 }
 
+// Appointment tracker: follows the most recent request through its stages.
+const TRACKER_STAGES = [
+  { status: 'Pending', label: 'Request sent' },
+  { status: 'Under Review', label: 'Documents review' },
+  { status: 'Confirmed', label: 'Confirmed' }
+];
+
+function trackedAppointment(appointments = []) {
+  const list = appointments.slice().sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+  return list.find((a) => !a.is_cancelled && TRACKER_STAGES.some((stage) => stage.status === a.appointment_status)) || list[0] || null;
+}
+
+function stageTimestamp(appt, status) {
+  const entry = (appt.status_history || []).find((item) => item.status === status);
+  return entry?.timestamp ? formatDateTime(entry.timestamp) : '';
+}
+
+function appointmentTracker(appt, config) {
+  const cancelled = Boolean(appt.is_cancelled);
+  const rejected = appt.appointment_status === 'Rejected';
+  const current = TRACKER_STAGES.findIndex((stage) => stage.status === appt.appointment_status);
+  const last = TRACKER_STAGES.length - 1;
+  const steps = TRACKER_STAGES.map((stage, index) => {
+    let cls = '';
+    if (!cancelled && !rejected && current >= 0) {
+      if (index < current || (index === current && current === last)) cls = 'done';
+      else if (index === current) cls = 'active';
+    }
+    const when = stageTimestamp(appt, stage.status);
+    return `<div class="stepper-step ${cls}"><span>${cls === 'done' ? '✓' : index + 1}</span><span>${esc(stage.label)}${when ? `<small class="field-hint">${esc(when)}</small>` : ''}</span></div>`;
+  }).join('');
+  const canReschedule = !cancelled && !rejected && !appt.reschedule_requested;
+  return `<section class="card">
+    <div class="card-header"><div><h2>Appointment tracker</h2><p>Request ${esc(shortId(appt.appointment_id))} · ${esc(formatDate(appt.requested_date, true))} · ${esc(slotDisplay(config, appt.requested_time))}</p></div>${appointmentStatusBadges(appt)}</div>
+    ${cancelled ? '<div class="notice notice-warning">This appointment was cancelled.</div>' : ''}
+    ${rejected ? '<div class="notice notice-warning">This request was not approved. You can submit a new request.</div>' : ''}
+    ${appt.reschedule_requested ? '<div class="notice notice-info">A reschedule request is pending staff review.</div>' : ''}
+    ${cancelled || rejected ? '' : `<div class="stepper" aria-label="Appointment progress">${steps}</div>`}
+    ${appt.confirmed_date ? `<div class="notice notice-success">Confirmed for <strong>${esc(formatDate(appt.confirmed_date, true))}</strong>${appt.confirmed_start_time ? `, ${esc(formatTime(appt.confirmed_start_time))} – ${esc(formatTime(appt.confirmed_end_time))}` : ''}.</div>` : ''}
+    <div class="inline-actions">
+      <button type="button" class="btn btn-secondary btn-small" data-view="${esc(appt.appointment_id)}">View details</button>
+      ${canReschedule ? `<button type="button" class="btn btn-primary btn-small" data-tracker-reschedule="${esc(appt.appointment_id)}">Request reschedule</button>` : ''}
+    </div>
+  </section>`;
+}
+
 async function renderBookAppointment(container, api) {
   showLoading(container, 'Loading booking workspace…');
   const data = await loadPatientData(api.context);
@@ -480,15 +526,20 @@ async function renderBookAppointment(container, api) {
     </section>`;
   }
 
+  function trackerCard() {
+    const appt = trackedAppointment(data.appointments);
+    return appt ? appointmentTracker(appt, data.config) : '';
+  }
+
   function header() {
     return renderSectionHeader({ eyebrow: 'Patient Panel', title: 'Book Appointment', subtitle: 'Date, shift, documents, then request your schedule.' });
   }
 
   async function render() {
     if (state.submitted) {
-      container.innerHTML = `${header()}<div class="panel-stack">${renderDoneStep()}${appointmentsCard()}</div>`;
+      container.innerHTML = `${header()}<div class="panel-stack">${renderDoneStep()}${trackerCard()}${appointmentsCard()}</div>`;
     } else if (state.step === 1) {
-      container.innerHTML = `${header()}<div class="panel-stack">${renderDateStep()}${appointmentsCard()}</div>`;
+      container.innerHTML = `${header()}<div class="panel-stack">${renderDateStep()}${trackerCard()}${appointmentsCard()}</div>`;
       if (profileComplete()) {
         renderAvailabilityCalendar({
           container: $('#availability-calendar', container),
@@ -500,7 +551,7 @@ async function renderBookAppointment(container, api) {
         });
       }
     } else if (state.step === 2) {
-      container.innerHTML = `${header()}<div class="panel-stack">${renderShiftStep()}${appointmentsCard()}</div>`;
+      container.innerHTML = `${header()}<div class="panel-stack">${renderShiftStep()}${trackerCard()}${appointmentsCard()}</div>`;
       const map = availabilityByDate(state.availability);
       renderTimeSlotPicker({
         container: $('#time-slot-picker', container),
@@ -510,7 +561,7 @@ async function renderBookAppointment(container, api) {
         onSelect: (slot) => { state.selectedSlot = slot; render(); }
       });
     } else {
-      container.innerHTML = `${header()}<div class="panel-stack">${renderDocumentsStep()}${appointmentsCard()}</div>`;
+      container.innerHTML = `${header()}<div class="panel-stack">${renderDocumentsStep()}${trackerCard()}${appointmentsCard()}</div>`;
       const readiness = documentReadiness(data.config, data.documents);
       bindDocumentUploads(container, {
         context: api.context,
@@ -541,6 +592,10 @@ async function renderBookAppointment(container, api) {
       state.submitted = null; state.step = 1; state.selectedDate = ''; state.selectedSlot = ''; render();
     });
     $('[data-refresh-book]', container)?.addEventListener('click', async () => { await refreshData(); render(); });
+    $$('[data-tracker-reschedule]', container).forEach((button) => button.addEventListener('click', async () => {
+      const appt = data.appointments.find((a) => a.appointment_id === button.dataset.trackerReschedule);
+      if (appt) await openRescheduleModal(appt, api);
+    }));
     bindAppointmentActions(container, data.appointments, api);
   }
 
