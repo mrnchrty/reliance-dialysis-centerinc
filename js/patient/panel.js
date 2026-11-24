@@ -18,7 +18,7 @@ import {
   rawHtml, renderSectionHeader, renderStatCard, validateForm, setFormMessage, withButton, showLoading
 } from '../core/ui.js';
 import { printAppointmentReport } from '../core/reports.js';
-import { requirePatientProfile } from '../core/profile.js';
+import { patientMedicalComplete, openRequiredMedicalProfile } from '../core/profile.js';
 
 const ONBOARDING_KEY = 'reliance-onboarding';
 
@@ -656,24 +656,35 @@ async function renderMyRecords(container, api) {
   }
 }
 
+// Shown in place of the dashboard, appointments and records until the medical profile is saved.
+function renderMedicalGate(container, context) {
+  container.innerHTML = `<section class="card"><div class="state-card state-empty"><span class="state-icon" aria-hidden="true">!</span><h3>Complete your medical information</h3><p>Your dashboard, appointments and records open after your medical profile is saved.</p><button type="button" class="btn btn-primary" data-open-medical>Complete medical information</button></div></section>`;
+  $('[data-open-medical]', container).addEventListener('click', () => openRequiredMedicalProfile(context));
+}
+
 async function init() {
   const context = await guardRole('patient');
   if (!context.patientId) throw new Error('No active patient record was found for this account.');
+  sessionStorage.removeItem(ONBOARDING_KEY);
+  const locked = !(await patientMedicalComplete(context));
+  const lockedRender = (container) => renderMedicalGate(container, context);
   await setupPanel({
     role: 'patient',
     context,
     sidebar: SIDEBAR,
     defaultSection: 'dashboard',
-    chatbot: true,
-    sections: {
+    chatbot: !locked,
+    sections: locked ? {
+      dashboard: { render: lockedRender },
+      'book-appointment': { render: lockedRender },
+      'my-records': { render: lockedRender }
+    } : {
       dashboard: { render: renderDashboard },
       'book-appointment': { render: renderBookAppointment },
       'my-records': { render: renderMyRecords }
     }
   });
-  // Mandatory: incomplete personal or medical details open a form that cannot be dismissed.
-  sessionStorage.removeItem(ONBOARDING_KEY);
-  await requirePatientProfile(context);
+  if (locked) openRequiredMedicalProfile(context);
 }
 
 init().catch((error) => {

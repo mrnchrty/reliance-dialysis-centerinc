@@ -5,7 +5,7 @@ import { openModal, toast, validateForm, setFormMessage, showLoading } from './u
 import {
   personalProfileFields, medicalProfileFields, bindOtherFields,
   readPersonalForm, readMedicalForm, savePersonalProfile, saveMedicalProfile,
-  missingPersonalFields, missingMedicalFields
+  missingMedicalFields
 } from './forms.js';
 
 async function loadPatientProfileData(context) {
@@ -135,15 +135,21 @@ export async function openStaffProfileModal(context, { onSaved = null } = {}) {
   return modal;
 }
 
-// Patients with incomplete personal or medical details must finish them before using the portal.
-// Returns true when the profile was already complete, otherwise opens the non-dismissable profile form.
-export async function requirePatientProfile(context) {
-  const { patient, medical } = await loadPatientProfileData(context);
-  const personalMissing = missingPersonalFields(patient);
-  const medicalMissing = missingMedicalFields(medical);
-  if (!personalMissing.length && !medicalMissing.length) return true;
-  openPatientProfileModal(context, { startStep: personalMissing.length ? 1 : 2, mandatory: true });
-  return false;
+// The dashboard, appointments and records stay locked until the medical profile is complete.
+export async function patientMedicalComplete(context) {
+  const { medical } = await loadPatientProfileData(context);
+  return missingMedicalFields(medical).length === 0;
+}
+
+// Non-dismissable medical form. When it is saved and complete, the portal reloads unlocked.
+export function openRequiredMedicalProfile(context) {
+  return openPatientProfileModal(context, {
+    startStep: 2,
+    mandatory: true,
+    onSaved: async () => {
+      if (await patientMedicalComplete(context)) window.location.reload();
+    }
+  });
 }
 
 export function openProfileModal(context, options = {}) {
