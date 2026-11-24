@@ -4,7 +4,8 @@ import { getSupabase, rpc, mutate, ApiError } from './supabase.js';
 import { openModal, toast, validateForm, setFormMessage, showLoading } from './ui.js';
 import {
   personalProfileFields, medicalProfileFields, bindOtherFields,
-  readPersonalForm, readMedicalForm, savePersonalProfile, saveMedicalProfile
+  readPersonalForm, readMedicalForm, savePersonalProfile, saveMedicalProfile,
+  missingPersonalFields, missingMedicalFields
 } from './forms.js';
 
 async function loadPatientProfileData(context) {
@@ -19,13 +20,16 @@ async function loadPatientProfileData(context) {
   return { patient: patientResult.data, medical: medicalResult.data || {}, config };
 }
 
-export function openPatientProfileModal(context, { onSaved = null, startStep = 1 } = {}) {
+export function openPatientProfileModal(context, { onSaved = null, startStep = 1, mandatory = false } = {}) {
   const modal = openModal({
-    title: 'My Profile',
-    subtitle: 'Saved information is reused for succeeding appointment requests.',
+    title: mandatory ? 'Complete your profile' : 'My Profile',
+    subtitle: mandatory
+      ? 'Personal and medical details are required before you can use the patient portal.'
+      : 'Saved information is reused for succeeding appointment requests.',
     size: 'large',
     content: '<div class="state-card state-loading"><span class="spinner"></span><h3>Loading your saved profile…</h3></div>',
-    actions: [{ label: 'Close', class: 'btn-secondary' }]
+    actions: mandatory ? [] : [{ label: 'Close', class: 'btn-secondary' }],
+    dismissible: !mandatory
   });
   let state = { step: startStep === 2 ? 2 : 1, patient: null, medical: null, config: null };
 
@@ -46,7 +50,7 @@ export function openPatientProfileModal(context, { onSaved = null, startStep = 1
       modal.setContent(`${progress}<form id="personal-profile-form" novalidate>${personalProfileFields(patient)}</form>`);
       bindOtherFields(modal.body);
       modal.setActions([
-        { label: 'Cancel', class: 'btn-secondary' },
+        ...(mandatory ? [] : [{ label: 'Cancel', class: 'btn-secondary' }]),
         {
           label: 'Save personal & continue', class: 'btn-primary', close: false,
           onClick: async () => {
@@ -129,6 +133,17 @@ export async function openStaffProfileModal(context, { onSaved = null } = {}) {
     ]
   });
   return modal;
+}
+
+// Patients with incomplete personal or medical details must finish them before using the portal.
+// Returns true when the profile was already complete, otherwise opens the non-dismissable profile form.
+export async function requirePatientProfile(context) {
+  const { patient, medical } = await loadPatientProfileData(context);
+  const personalMissing = missingPersonalFields(patient);
+  const medicalMissing = missingMedicalFields(medical);
+  if (!personalMissing.length && !medicalMissing.length) return true;
+  openPatientProfileModal(context, { startStep: personalMissing.length ? 1 : 2, mandatory: true });
+  return false;
 }
 
 export function openProfileModal(context, options = {}) {

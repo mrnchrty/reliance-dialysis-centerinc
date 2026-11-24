@@ -18,7 +18,7 @@ import {
   rawHtml, renderSectionHeader, renderStatCard, validateForm, setFormMessage, withButton, showLoading
 } from '../core/ui.js';
 import { printAppointmentReport } from '../core/reports.js';
-import { openProfileModal } from '../core/profile.js';
+import { requirePatientProfile } from '../core/profile.js';
 
 const ONBOARDING_KEY = 'reliance-onboarding';
 
@@ -671,10 +671,9 @@ async function init() {
       'my-records': { render: renderMyRecords }
     }
   });
-  // First visit after sign-up: continue with the personal (if it could not be saved) or medical profile step.
-  const onboarding = sessionStorage.getItem(ONBOARDING_KEY);
+  // Mandatory: incomplete personal or medical details open a form that cannot be dismissed.
   sessionStorage.removeItem(ONBOARDING_KEY);
-  if (onboarding) openProfileModal(context, { startStep: onboarding === 'personal' ? 1 : 2 });
+  await requirePatientProfile(context);
 }
 
 init().catch((error) => {

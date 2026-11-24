@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS public.patients (
   address text,
   contact_number text,
   emergency_contact_name text,
+  emergency_contact_relationship text,
   emergency_contact_number text,
   account_status text NOT NULL DEFAULT 'Active',
   profile_completed_at timestamptz,

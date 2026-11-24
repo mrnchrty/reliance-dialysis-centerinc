@@ -102,7 +102,7 @@ export async function withButton(button, task, { label = 'Working…', success =
   }
 }
 
-export function openModal({ title, content, subtitle = '', size = 'medium', actions = [], onClose = null }) {
+export function openModal({ title, content, subtitle = '', size = 'medium', actions = [], onClose = null, dismissible = true }) {
   const { modalRoot } = ensureRoots();
   const dialog = el('dialog', { class: `modal modal-${size}`, 'aria-labelledby': 'modal-title' });
   const body = el('div', { class: 'modal-body' });
@@ -132,13 +132,13 @@ export function openModal({ title, content, subtitle = '', size = 'medium', acti
   dialog.append(
     el('div', { class: 'modal-header' },
       el('div', {}, el('h2', { id: 'modal-title', text: title }), subtitle ? el('p', { text: subtitle }) : null),
-      el('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Close dialog', text: '×', onClick: () => api.close() })
+      dismissible ? el('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Close dialog', text: '×', onClick: () => api.close() }) : null
     ),
     el('div', { class: 'modal-scroll' }, body),
     footer
   );
   dialog.addEventListener('close', () => { dialog.remove(); onClose?.(); });
-  dialog.addEventListener('cancel', (event) => { event.preventDefault(); api.close(); });
+  dialog.addEventListener('cancel', (event) => { event.preventDefault(); if (dismissible) api.close(); });
   modalRoot.append(dialog);
   api.setActions(actions);
   dialog.showModal();
