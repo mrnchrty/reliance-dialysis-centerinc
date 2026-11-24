@@ -67,7 +67,7 @@ function sendFile(res, filePath, req) {
   res.writeHead(200, {
     'Content-Type': type,
     // Scripts and styles are revalidated on every load so edits show up without a stale cache.
-    'Cache-Control': isHtml ? 'no-store' : isCode ? 'no-cache' : 'public, max-age=3600',
+    'Cache-Control': isHtml ? 'no-store' : isCode ? 'no-store' : 'public, max-age=3600',
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'strict-origin-when-cross-origin'
   });
