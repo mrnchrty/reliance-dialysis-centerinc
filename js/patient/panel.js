@@ -12,7 +12,7 @@ import {
   loadAvailabilityForMonth, availabilityByDate, renderAvailabilityCalendar,
   renderTimeSlotPicker, monthDate
 } from '../core/calendar.js';
-import { uploadPatientDocument, openDocument, documentReadiness, renderDocumentStatus, documentMeta } from '../core/documents.js';
+import { uploadPatientDocument, openDocument, documentReadiness, renderDocumentStatus, documentMeta, validateUpload } from '../core/documents.js';
 import {
   toast, openModal, confirmDialog, renderTable, renderKeyValue, renderTimeline,
   rawHtml, renderSectionHeader, renderStatCard, validateForm, setFormMessage, withButton, showLoading
@@ -123,7 +123,7 @@ async function openAppointmentDetail(appointmentId, api) {
             { label: 'Category', render: (d) => esc(prettyDocumentType(d.document_type)) },
             { label: 'File', render: (d) => esc(d.file_name) },
             { label: 'Verification', render: (d) => renderDocumentStatus(d) },
-            { label: 'Actions', render: (d) => `<button type="button" class="btn btn-secondary btn-small" data-doc-preview="${esc(d.document_id)}">Preview</button> <button type="button" class="btn btn-ghost btn-small" data-doc-download="${esc(d.document_id)}">Download</button>` }
+            { label: 'Actions', render: (d) => `<button type="button" class="btn btn-secondary btn-small" data-doc-preview="${esc(d.document_id)}">Preview</button> <button type="button" class="btn btn-ghost btn-small" data-doc-download="${esc(d.document_id)}">Download</button>${canReplaceDocument(d) ? ` <button type="button" class="btn btn-primary btn-small" data-doc-replace="${esc(d.document_id)}">Replace</button>` : ''}` }
           ],
           rows: detail.documents || [],
           emptyTitle: 'No documents returned',
@@ -173,7 +173,39 @@ async function openAppointmentDetail(appointmentId, api) {
     const doc = (detail.documents || []).find((d) => d.document_id === button.dataset.docDownload);
     if (doc) await openDocument(doc, 'download');
   }));
+  $$('[data-doc-replace]', modal.body).forEach((button) => button.addEventListener('click', () => {
+    const doc = (detail.documents || []).find((d) => d.document_id === button.dataset.docReplace);
+    if (doc) pickReplacementFile(doc, appointmentId, api, modal);
+  }));
   return modal;
+}
+
+// Pending and rejected documents can be replaced. Verified documents can only be replaced after staff requests an update.
+function canReplaceDocument(doc) {
+  if (!doc || doc.is_current === false) return false;
+  return doc.verification_status !== 'Verified' || Boolean(doc.correction_requested) || Boolean(doc.is_outdated);
+}
+
+function pickReplacementFile(doc, appointmentId, api, modal) {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.pdf,.jpg,.jpeg,.png,.webp';
+  input.addEventListener('change', async () => {
+    const file = input.files?.[0];
+    if (!file) return;
+    try {
+      validateUpload(file);
+      const config = await rpc('get_system_config');
+      await uploadPatientDocument({ context: api.context, file, documentType: doc.document_type, replacesDocumentId: doc.document_id, config });
+      toast(`${prettyDocumentType(doc.document_type)} replaced and sent for staff verification.`, 'success');
+      modal.close();
+      api.refresh?.();
+      await openAppointmentDetail(appointmentId, api);
+    } catch (error) {
+      toast(error.message, 'error');
+    }
+  });
+  input.click();
 }
 
 async function openRescheduleModal(appointment, api) {
