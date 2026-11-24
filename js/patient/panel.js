@@ -405,20 +405,30 @@ async function renderBookAppointment(container, api) {
 
   function renderDocumentsStep() {
     const completion = renderProfileCompletion(data.patient, data.medical, data.config);
+    if (!completion.complete) {
+      // Locked: no uploads and no date selection until the profile is complete.
+      return wizardShell(`
+        <div class="state-card state-empty" style="margin:.5rem 0">
+          <span class="state-icon" aria-hidden="true">!</span>
+          <h3>Complete your profile first</h3>
+          <p>You can't choose a date until your personal and medical profiles are complete.</p>
+          <div class="inline-actions" style="justify-content:center">
+            <button type="button" class="btn btn-primary" data-edit-profile="1">Update personal profile</button>
+            <button type="button" class="btn btn-primary" data-edit-profile="2">Update medical profile</button>
+          </div>
+        </div>
+      `, `<button type="button" class="btn btn-secondary" data-step-cancel>Cancel</button>
+         <button type="button" class="btn btn-primary" disabled>Continue to choose a date</button>`);
+    }
     const readiness = documentReadiness(data.config, data.documents);
     const ready = readiness.every((r) => r.submitted);
     const names = readiness.map((r) => prettyDocumentType(r.type)).join(' and ');
     return wizardShell(`
-      ${completion.complete ? '' : `<div class="notice notice-warning">Complete your personal and medical profiles before requesting a schedule.</div>
-        <div class="inline-actions">
-          <button type="button" class="btn btn-secondary" data-edit-profile="1">Update personal profile</button>
-          <button type="button" class="btn btn-secondary" data-edit-profile="2">Update medical profile</button>
-        </div>`}
       <div class="notice notice-info">Upload ${esc(names)} to continue. PDF, JPG, or PNG files. Blood typing and applicable PhilHealth documents can be added later from My Records.</div>
       <div class="document-list" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1rem">${readiness.map((r) => documentUploadCard({ type: r.type, readiness: r, context: api.context, config: data.config })).join('')}</div>
       ${ready ? '<div class="notice notice-success">All required documents are submitted.</div>' : ''}
     `, `<button type="button" class="btn btn-secondary" data-step-cancel>Cancel</button>
-       <button type="button" class="btn btn-primary" data-step-next ${ready && completion.complete ? '' : 'disabled'}>Continue to choose a date</button>`);
+       <button type="button" class="btn btn-primary" data-step-next ${ready ? '' : 'disabled'}>Continue to choose a date</button>`);
   }
 
   function renderDateStep() {
