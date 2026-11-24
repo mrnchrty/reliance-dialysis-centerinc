@@ -488,7 +488,7 @@ async function renderBookAppointment(container, api) {
   function renderDocumentsStep() {
     const readiness = documentReadiness(data.config, data.documents);
     const ready = readiness.every((r) => r.submitted);
-    const names = readiness.map((r) => prettyDocumentType(r.type)).join(' and ');
+    const names = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' }).format(readiness.map((r) => prettyDocumentType(r.type)));
     return wizardShell(`
       <div class="notice notice-info">${esc(formatDate(state.selectedDate, true))} · ${esc(slotDisplay(data.config, state.selectedSlot))}. Upload ${esc(names)} to continue. PDF, JPG, or PNG files. Blood typing and applicable PhilHealth documents can be added later from My Records.</div>
       <div class="document-list" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1rem">${readiness.map((r) => documentUploadCard({ type: r.type, readiness: r, context: api.context, config: data.config })).join('')}</div>
