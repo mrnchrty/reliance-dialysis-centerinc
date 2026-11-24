@@ -117,22 +117,8 @@ async function handleLogin(form) {
   }, { label: 'Logging in…', errorPrefix: '' });
 }
 
-function registerSteps(active) {
-  const items = [
-    { n: 1, label: '1. Personal information' },
-    { n: 2, label: '2. Account' },
-    { n: 3, label: '3. Medical information' }
-  ];
-  return `<div class="reg-steps" aria-label="Sign-up steps">${items.map(({ n, label }) => {
-    if (n === 3) return `<span class="reg-step is-later" title="Completed inside your patient account after sign-up">${label}</span>`;
-    const cls = n < active ? 'done' : n === active ? 'active' : '';
-    return `<span class="reg-step ${cls}">${label}</span>`;
-  }).join('')}</div>`;
-}
-
 function registerHeading() {
-  return `<h1>Create your account</h1>
-    <p class="auth-sub">Complete the steps in order: personal information, account creation, then medical information inside your patient account.</p>`;
+  return `<h1>Create your account</h1>`;
 }
 
 function registerPersonalView() {
@@ -140,7 +126,6 @@ function registerPersonalView() {
   const loginHref = `/public/auth.html?mode=login${redirect ? `&redirect=${encodeURIComponent(redirect)}` : ''}`;
   root.innerHTML = `
     ${registerHeading()}
-    ${registerSteps(1)}
     <form class="auth-form reg-form" id="register-personal-form" novalidate>
       <p class="reg-step-title">Step 1: Personal information</p>
       ${personalSignupFields(registerPersonal || {})}
@@ -162,7 +147,6 @@ function registerAccountView() {
   document.body.classList.add('auth-register');
   root.innerHTML = `
     ${registerHeading()}
-    ${registerSteps(2)}
     <form class="auth-form" id="register-form" novalidate>
       <p class="reg-step-title">Step 2: Account <span>Email and password for signing in</span></p>
       ${inputField({ name: 'email', label: 'Email', type: 'email', required: true, autocomplete: 'email', placeholder: 'you@example.com' })}
