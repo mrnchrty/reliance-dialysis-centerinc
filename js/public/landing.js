@@ -1,6 +1,7 @@
 // Public landing interactions: responsive nav, active section and static FAQ assistant.
 import { $, $$ } from '../core/dom.js';
 import { renderChatbot } from '../core/chatbot.js';
+import { applyTranslations, mountLanguageSwitch } from '../core/i18n.js';
 
 const toggle = $('.mobile-nav-toggle');
 const links = $('#landing-links');
@@ -26,4 +27,6 @@ for (const id of sections) {
 }
 
 $('#year').textContent = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Manila', year: 'numeric' }).format(new Date());
+mountLanguageSwitch($('#lang-switch'));
+applyTranslations(document);
 renderChatbot($('#landing-chatbot'), { compact: false });

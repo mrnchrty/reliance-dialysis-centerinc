@@ -381,3 +381,9 @@ ul, ol { margin: .5em 0 1em; padding-left: 1.25em; }
   .hfoot { padding-top: 16px; padding-bottom: 14px; gap: 12px; }
   .landing-footer .footer-bottom { padding-right: 4vw; padding-bottom: 72px; }
 }
+
+/* Language switch (EN | TL) on public pages */
+.lang-switch { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 99px; background: #fff; flex: 0 0 auto; }
+.lang-switch button { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: .8rem; font-weight: 700; letter-spacing: .04em; padding: 5px 11px; border-radius: 99px; cursor: pointer; }
+.lang-switch button[aria-pressed="true"] { background: var(--blue); color: #fff; }
+.lang-switch button:focus-visible { outline: 2px solid var(--blue-mid); outline-offset: 2px; }

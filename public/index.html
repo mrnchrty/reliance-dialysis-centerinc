@@ -13,12 +13,13 @@
   <header class="landing-header">
     <nav class="landing-nav" aria-label="Primary">
       <a class="brand" href="#home" aria-label="Reliance Dialysis Center Inc. home"><img src="/assets/images/reliance-logo.png" alt="Reliance Dialysis Center Inc." /></a>
+      <div id="lang-switch"></div>
       <button class="icon-btn mobile-nav-toggle" type="button" aria-label="Open navigation" aria-expanded="false">☰</button>
       <div class="landing-links" id="landing-links">
-        <a href="#home" data-nav="home">Home</a>
-        <a href="#about" data-nav="about">About</a>
-        <a href="#services" data-nav="services">Services</a>
-        <a class="btn btn-primary btn-login" href="/public/auth.html?mode=login">Login / Create account</a>
+        <a href="#home" data-nav="home" data-i18n="nav.home">Home</a>
+        <a href="#about" data-nav="about" data-i18n="nav.about">About</a>
+        <a href="#services" data-nav="services" data-i18n="nav.services">Services</a>
+        <a class="btn btn-primary btn-login" href="/public/auth.html?mode=login" data-i18n="nav.login_create">Login / Create account</a>
       </div>
     </nav>
   </header>
@@ -37,8 +38,8 @@
           <h1>Your kidney health deserves proper care and attention.</h1>
           <p class="lead">At Reliance Dialysis Center, we are committed to providing safe, quality, and compassionate hemodialysis care to support our patients throughout their treatment journey.</p>
           <div class="lp-b">
-            <a class="btn btn-primary pill" href="/public/auth.html?mode=register&amp;redirect=%2Fpatient%2F">Book your appointment now <svg width="28" height="20" viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M1 10h24M17 2l8 8-8 8"/></svg></a>
-            <a class="btn btn-secondary pill ghost" href="#about">Learn more</a>
+            <a class="btn btn-primary pill" href="/public/auth.html?mode=register&amp;redirect=%2Fpatient%2F"><span data-i18n="hero.book_now">Book your appointment now</span> <svg width="28" height="20" viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M1 10h24M17 2l8 8-8 8"/></svg></a>
+            <a class="btn btn-secondary pill ghost" href="#about" data-i18n="hero.learn_more">Learn more</a>
           </div>
         </div>
         <div class="lp-i">
@@ -148,7 +149,7 @@
           </li>
         </ol>
         <div class="booking-cta">
-          <a class="btn btn-primary" href="/public/auth.html?mode=register&amp;redirect=%2Fpatient%2F">Book your appointment now</a>
+          <a class="btn btn-primary" href="/public/auth.html?mode=register&amp;redirect=%2Fpatient%2F" data-i18n="hero.book_now">Book your appointment now</a>
           <small>Reference hours: Monday–Saturday, 8:00 AM–5:00 PM; Sunday closed. Subject to final center confirmation.</small>
         </div>
       </div>
@@ -165,7 +166,7 @@
     </div>
     <div class="footer-bottom">
       <span>© <span id="year">2026</span> Reliance Dialysis Center Inc.</span>
-      <span>Operating hours and capacity are subject to final center confirmation.</span>
+      <span data-i18n="footer.hours_note">Operating hours and capacity are subject to final center confirmation.</span>
     </div>
   </footer>
 

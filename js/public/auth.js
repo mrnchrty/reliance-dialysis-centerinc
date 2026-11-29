@@ -7,6 +7,7 @@ import {
   loadRoleContext, redirectByRole, safeRedirectTarget, PANEL_PATHS, completePendingPersonalProfile
 } from '../core/auth.js';
 import { toast, validateForm, setFormMessage, withButton } from '../core/ui.js';
+import { t, applyTranslations, mountLanguageSwitch } from '../core/i18n.js';
 
 const root = $('#auth-root');
 const params = new URLSearchParams(location.search);
@@ -15,14 +16,16 @@ const initialMode = params.get('mode') || 'login';
 const authError = sessionStorage.getItem('reliance-auth-error');
 const ONBOARDING_KEY = 'reliance-onboarding';
 let registerPersonal = null;
+// The view on screen. Re-rendered when the language changes.
+let currentView = null;
 sessionStorage.removeItem('reliance-auth-error');
 
 function passwordField({ name, label, autocomplete }) {
   return `<div class="form-field">
     <label for="field-${name}">${esc(label)} <span class="required" title="Required">*</span></label>
     <div class="password-wrap">
-      <input id="field-${name}" name="${name}" type="password" required autocomplete="${esc(autocomplete)}" minlength="8" placeholder="At least 8 characters" />
-      <button type="button" class="password-toggle" data-password-toggle="${name}" aria-label="Show password">Show</button>
+      <input id="field-${name}" name="${name}" type="password" required autocomplete="${esc(autocomplete)}" minlength="8" placeholder="${t('auth.password_hint')}" />
+      <button type="button" class="password-toggle" data-password-toggle="${name}" aria-label="${t('auth.show_aria')}">${t('auth.show')}</button>
     </div>
     <small class="field-error" aria-live="polite"></small>
   </div>`;
@@ -35,8 +38,8 @@ function bindPasswordToggles(scope = document) {
       if (!input) return;
       const show = input.type === 'password';
       input.type = show ? 'text' : 'password';
-      button.textContent = show ? 'Hide' : 'Show';
-      button.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+      button.textContent = show ? t('auth.hide') : t('auth.show');
+      button.setAttribute('aria-label', show ? t('auth.hide_aria') : t('auth.show_aria'));
     });
   });
 }
@@ -53,49 +56,63 @@ function shell({ title, subtitle, body, tabs = '' }) {
   bindPasswordToggles(root);
 }
 
+function forgotView() {
+  currentView = forgotView;
+  shell({ title: 'Forgot password', subtitle: 'Enter your account email to receive a secure Supabase Auth reset link.', body: forgotBody() });
+  $('#forgot-form').addEventListener('submit', (event) => { event.preventDefault(); handleForgot(event.currentTarget).catch((e) => setFormMessage(event.currentTarget, e.message, 'error')); });
+}
+
+function resetView() {
+  currentView = resetView;
+  shell({ title: 'Set new password', subtitle: 'Choose a new password for your Supabase Auth account.', body: resetBody() });
+  $('#reset-form').addEventListener('submit', (event) => { event.preventDefault(); handleReset(event.currentTarget).catch((e) => setFormMessage(event.currentTarget, e.message, 'error')); });
+}
+
 function forgotBody() {
   return `<form class="auth-form" id="forgot-form" novalidate>
     ${inputField({ name: 'email', label: 'Email address', type: 'email', required: true, autocomplete: 'email', placeholder: 'name@example.com' })}
-    <button class="btn btn-primary" type="submit">Send Reset Link</button>
-    <div class="auth-links"><a href="/public/auth.html?mode=login">Back to Log In</a></div>
+    <button class="btn btn-primary" type="submit">${t('auth.send_reset')}</button>
+    <div class="auth-links"><a href="/public/auth.html?mode=login">${t('auth.back_login')}</a></div>
   </form>`;
 }
 
 function resetBody() {
   return `<form class="auth-form" id="reset-form" novalidate>
-    ${passwordField({ name: 'password', label: 'New password', autocomplete: 'new-password' })}
-    ${passwordField({ name: 'confirm_password', label: 'Confirm new password', autocomplete: 'new-password' })}
-    <button class="btn btn-primary" type="submit">Update Password</button>
-    <div class="auth-links"><a href="/public/auth.html?mode=login">Back to Log In</a></div>
+    ${passwordField({ name: 'password', label: t('auth.new_password'), autocomplete: 'new-password' })}
+    ${passwordField({ name: 'confirm_password', label: t('auth.confirm_new'), autocomplete: 'new-password' })}
+    <button class="btn btn-primary" type="submit">${t('auth.update_password')}</button>
+    <div class="auth-links"><a href="/public/auth.html?mode=login">${t('auth.back_login')}</a></div>
   </form>`;
 }
 
 function loginView() {
+  currentView = loginView;
   const redirectSuffix = redirect ? `&redirect=${encodeURIComponent(redirect)}` : '';
   root.innerHTML = `
-    <h1>Welcome back</h1>
-    <p class="auth-sub">Log in to book appointments and view your records.</p>
+    <h1>${t('auth.welcome')}</h1>
+    <p class="auth-sub">${t('auth.welcome_sub')}</p>
     ${authError ? `<div class="form-message form-message-error">${esc(authError)}</div>` : ''}
     ${params.get('confirmed') === '1' ? '<div class="form-message form-message-success">Email confirmed. You can now log in.</div>' : ''}
     <form class="auth-form" id="login-form" novalidate>
       <div class="form-field">
-        <label for="field-email">Email <span class="required" title="Required">*</span></label>
+        <label for="field-email">${t('auth.email')} <span class="required" title="Required">*</span></label>
         <input id="field-email" name="email" type="email" required autocomplete="email" placeholder="you@example.com" />
         <small class="field-error" aria-live="polite"></small>
       </div>
       <div class="form-field">
-        <label for="field-password">Password <span class="required" title="Required">*</span></label>
+        <label for="field-password">${t('auth.password')} <span class="required" title="Required">*</span></label>
         <div class="password-wrap">
-          <input id="field-password" name="password" type="password" required autocomplete="current-password" placeholder="Enter your password" />
-          <button type="button" class="password-toggle" data-password-toggle="password" aria-label="Show password">Show</button>
+          <input id="field-password" name="password" type="password" required autocomplete="current-password" placeholder="${t('auth.password_ph')}" />
+          <button type="button" class="password-toggle" data-password-toggle="password" aria-label="${t('auth.show_aria')}">${t('auth.show')}</button>
         </div>
         <small class="field-error" aria-live="polite"></small>
       </div>
-      <div class="auth-row"><a href="/public/auth.html?mode=forgot">Forgot password?</a></div>
-      <button class="btn btn-primary auth-submit" type="submit">Log in</button>
-      <p class="auth-alt">No account yet? <a href="/public/auth.html?mode=register${redirectSuffix}">Create one</a></p>
+      <div class="auth-row"><a href="/public/auth.html?mode=forgot">${t('auth.forgot')}</a></div>
+      <button class="btn btn-primary auth-submit" type="submit">${t('auth.login_btn')}</button>
+      <p class="auth-alt">${t('auth.no_account')} <a href="/public/auth.html?mode=register${redirectSuffix}">${t('auth.create_one')}</a></p>
     </form>`;
   bindPasswordToggles(root);
+  $('#login-form').addEventListener('submit', (event) => { event.preventDefault(); handleLogin(event.currentTarget).catch((e) => setFormMessage(event.currentTarget, e.message, 'error')); });
 }
 
 async function handleLogin(form) {
@@ -114,24 +131,25 @@ async function handleLogin(form) {
     if (onboarding) sessionStorage.setItem(ONBOARDING_KEY, onboarding);
     toast(`Welcome, ${context.displayName}.`, 'success');
     await redirectByRole(context, redirect);
-  }, { label: 'Logging in…', errorPrefix: '' });
+  }, { label: t('auth.logging_in'), errorPrefix: '' });
 }
 
 function registerHeading() {
-  return `<h1>Create your account</h1>`;
+  return `<h1>${t('auth.create_title')}</h1>`;
 }
 
 function registerPersonalView() {
+  currentView = registerPersonalView;
   document.body.classList.add('auth-register');
   const loginHref = `/public/auth.html?mode=login${redirect ? `&redirect=${encodeURIComponent(redirect)}` : ''}`;
   root.innerHTML = `
     ${registerHeading()}
     <form class="auth-form reg-form" id="register-personal-form" novalidate>
-      <p class="reg-step-title">Step 1: Personal information</p>
+      <p class="reg-step-title">${t('auth.step1')}</p>
       ${personalSignupFields(registerPersonal || {})}
-      <div class="auth-actions"><button class="btn btn-primary" type="submit">Continue</button></div>
+      <div class="auth-actions"><button class="btn btn-primary" type="submit">${t('auth.continue')}</button></div>
     </form>
-    <div class="auth-links"><span>Already registered?</span><a href="${loginHref}">Log in</a></div>`;
+    <div class="auth-links"><span>${t('auth.already')}</span><a href="${loginHref}">${t('auth.log_in_link')}</a></div>`;
   bindOtherFields(root);
 
   const form = $('#register-personal-form', root);
@@ -144,20 +162,21 @@ function registerPersonalView() {
 }
 
 function registerAccountView() {
+  currentView = registerAccountView;
   document.body.classList.add('auth-register');
   root.innerHTML = `
     ${registerHeading()}
     <form class="auth-form" id="register-form" novalidate>
-      <p class="reg-step-title">Step 2: Account <span>Email and password for signing in</span></p>
-      ${inputField({ name: 'email', label: 'Email', type: 'email', required: true, autocomplete: 'email', placeholder: 'you@example.com' })}
-      ${passwordField({ name: 'password', label: 'Password', autocomplete: 'new-password' })}
-      ${passwordField({ name: 'confirm_password', label: 'Confirm password', autocomplete: 'new-password' })}
+      <p class="reg-step-title">${t('auth.step2')} <span>${t('auth.step2_hint')}</span></p>
+      ${inputField({ name: 'email', label: t('auth.email'), type: 'email', required: true, autocomplete: 'email', placeholder: 'you@example.com' })}
+      ${passwordField({ name: 'password', label: t('auth.password'), autocomplete: 'new-password' })}
+      ${passwordField({ name: 'confirm_password', label: t('auth.confirm_password'), autocomplete: 'new-password' })}
       <div class="auth-actions">
-        <button type="button" class="btn btn-secondary" data-back-personal>Back</button>
-        <button class="btn btn-primary" type="submit">Create account</button>
+        <button type="button" class="btn btn-secondary" data-back-personal>${t('auth.back')}</button>
+        <button class="btn btn-primary" type="submit">${t('auth.create_account')}</button>
       </div>
     </form>
-    <div class="auth-note">Passwords are stored only by Supabase Auth. Application tables never store passwords.</div>`;
+    <div class="auth-note">Passwords are stored only by Supabase Auth. ${t('auth.passwords_note')}</div>`;
   bindPasswordToggles(root);
   $('[data-back-personal]', root).addEventListener('click', () => registerPersonalView());
   $('#register-form', root).addEventListener('submit', (event) => {
@@ -254,22 +273,33 @@ async function init() {
     if (initialMode === 'register') {
       registerPersonalView();
     } else if (initialMode === 'forgot') {
-      shell({ title: 'Forgot password', subtitle: 'Enter your account email to receive a secure Supabase Auth reset link.', body: forgotBody() });
-      $('#forgot-form').addEventListener('submit', (event) => { event.preventDefault(); handleForgot(event.currentTarget).catch((e) => setFormMessage(event.currentTarget, e.message, 'error')); });
+      forgotView();
     } else if (initialMode === 'reset') {
       if (!session) {
         shell({ title: 'Reset link unavailable', subtitle: 'This reset link is expired or invalid.', body: `<div class="state-card state-error"><h3>Unable to reset password</h3><p>Request a new reset link from Forgot Password.</p><a class="btn btn-primary" href="/public/auth.html?mode=forgot">Request new link</a></div>` });
         return;
       }
-      shell({ title: 'Set new password', subtitle: 'Choose a new password for your Supabase Auth account.', body: resetBody() });
-      $('#reset-form').addEventListener('submit', (event) => { event.preventDefault(); handleReset(event.currentTarget).catch((e) => setFormMessage(event.currentTarget, e.message, 'error')); });
+      resetView();
     } else {
       loginView();
-      $('#login-form').addEventListener('submit', (event) => { event.preventDefault(); handleLogin(event.currentTarget).catch((e) => setFormMessage(event.currentTarget, e.message, 'error')); });
     }
   } catch (error) {
     shell({ title: 'Unable to load sign-in', subtitle: 'Check the runtime Supabase configuration and try again.', body: `<div class="state-card state-error"><h3>Authentication unavailable</h3><p>${esc(error.message)}</p><button class="btn btn-secondary" type="button" onclick="location.reload()">Try again</button></div>` });
   }
 }
 
+mountLanguageSwitch($('#lang-switch'));
+applyTranslations(document);
+// Language change: refresh static labels, then re-render the open form and keep what was typed.
+window.addEventListener('reliance:langchange', () => {
+  applyTranslations(document);
+  if (!currentView) return;
+  const form = root.querySelector('form');
+  const saved = form ? Object.fromEntries(new FormData(form)) : {};
+  currentView();
+  Object.entries(saved).forEach(([name, value]) => {
+    const input = root.querySelector(`[name="${name}"]`);
+    if (input) input.value = value;
+  });
+});
 init();
