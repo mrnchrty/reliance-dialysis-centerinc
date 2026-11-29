@@ -330,7 +330,12 @@ export function renderChatbot(container, { onNavigate = null, compact = false } 
     addQuestion(question);
     input.value = '';
   });
-  // Static labels follow the language switch. Messages already in the transcript keep their language.
-  window.addEventListener('reliance:langchange', () => applyTranslations(container));
+  // A language switch restarts the transcript in the new language, so no message stays in the old one.
+  window.addEventListener('reliance:langchange', () => {
+    applyTranslations(container);
+    lastAction = null;
+    messages.innerHTML = '';
+    if (!panel.hidden) appendBot(t('chat.ans_greeting', getLang()), { quickTopics: topicsFor(getLang()) });
+  });
   return { open, close, ask: addQuestion };
 }
