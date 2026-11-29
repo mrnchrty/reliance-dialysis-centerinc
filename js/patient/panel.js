@@ -756,7 +756,7 @@ async function init() {
     context,
     sidebar: SIDEBAR,
     defaultSection: 'dashboard',
-    chatbot: !locked,
+    chatbot: false,
     sections: locked ? {
       dashboard: { render: lockedRender },
       'book-appointment': { render: lockedRender },

@@ -237,7 +237,7 @@ export function renderChatbot(container, { onNavigate = null, compact = false } 
   container.innerHTML = `
     <button type="button" class="chatbot-toggle" aria-expanded="false" data-i18n-attr="aria-label:chat.open_aria"><span aria-hidden="true">?</span><span class="chatbot-toggle-label" data-i18n="chat.toggle"></span></button>
     <section class="chatbot-panel" hidden data-i18n-attr="aria-label:chat.panel_aria">
-      <header><div><strong data-i18n="chat.title"></strong><small data-i18n="chat.subtitle"></small></div><button type="button" class="icon-btn chatbot-close" data-i18n-attr="aria-label:chat.close_aria">×</button></header>
+      <header><div><strong class="chatbot-title"><span aria-hidden="true" style="height:8px; width:8px; background-color:#22c55e; border-radius:50%; display:inline-block; margin-right:6px; box-shadow: 0 0 0 2px rgba(34,197,94,0.3);"></span><span data-i18n="chat.title"></span></strong><small data-i18n="chat.subtitle"></small></div><button type="button" class="icon-btn chatbot-close" data-i18n-attr="aria-label:chat.close_aria">×</button></header>
       <div class="chatbot-messages" aria-live="polite"></div>
       <div class="chatbot-quick">
         <button type="button" data-question-key="chat.q_booking_text" data-i18n="chat.q_booking"></button>
@@ -258,13 +258,18 @@ export function renderChatbot(container, { onNavigate = null, compact = false } 
   let lastAction = null;
   const AFFIRMATIVE = /^(yes|yeah|yep|yup|sure|ok|okay|oo|opo|sige)[.!]?$/i;
 
-  function appendBot(text, { action = null, quickTopics = null } = {}) {
+  function appendBot(text, { action = null } = {}) {
     lastAction = action;
+    const wrap = el('div', { class: 'bot-message-wrap' });
+    const avatar = el('div', { class: 'bot-avatar', text: '🤖', 'aria-hidden': 'true' });
     const bot = el('p', { class: 'chatbot-bot', text });
     bot.style.whiteSpace = 'pre-line';
-    messages.append(bot);
+    wrap.append(avatar, bot);
+    messages.append(wrap);
     if (action) {
-      messages.append(el('button', {
+      // Indented so the button lines up with the message text, not the avatar.
+      const actionWrap = el('div', { class: 'bot-message-wrap', style: { marginLeft: '32px' } });
+      actionWrap.append(el('button', {
         type: 'button', class: 'chatbot-action', text: action.label,
         onClick: () => {
           if (action.href) location.href = action.href;
@@ -272,20 +277,7 @@ export function renderChatbot(container, { onNavigate = null, compact = false } 
           else close();
         }
       }));
-    }
-    if (quickTopics?.length) {
-      const row = el('div', { class: 'chatbot-topics' });
-      row.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px;';
-      quickTopics.forEach((topic) => {
-        row.append(el('button', {
-          type: 'button', class: 'chatbot-action', text: topic.label,
-          onClick: () => {
-            if (topic.href) { location.href = topic.href; return; }
-            if (topic.intent) appendBot(answerFor(topic.intent, getLang()).text);
-          }
-        }));
-      });
-      messages.append(row);
+      messages.append(actionWrap);
     }
     messages.scrollTop = messages.scrollHeight;
   }
@@ -307,7 +299,7 @@ export function renderChatbot(container, { onNavigate = null, compact = false } 
     messages.scrollTop = messages.scrollHeight;
     setTimeout(() => {
       typing.remove();
-      appendBot(answer.text, { action: answer.action, quickTopics: answer.quickTopics });
+      appendBot(answer.text, { action: answer.action });
     }, 600);
   }
 
@@ -315,7 +307,7 @@ export function renderChatbot(container, { onNavigate = null, compact = false } 
   const open = () => {
     panel.hidden = false;
     toggle.setAttribute('aria-expanded', 'true');
-    if (!messages.children.length) appendBot(t('chat.ans_greeting', getLang()), { quickTopics: topicsFor(getLang()) });
+    if (!messages.children.length) appendBot(t('chat.ans_greeting', getLang()));
     input.focus();
   };
 
@@ -335,7 +327,7 @@ export function renderChatbot(container, { onNavigate = null, compact = false } 
     applyTranslations(container);
     lastAction = null;
     messages.innerHTML = '';
-    if (!panel.hidden) appendBot(t('chat.ans_greeting', getLang()), { quickTopics: topicsFor(getLang()) });
+    if (!panel.hidden) appendBot(t('chat.ans_greeting', getLang()));
   });
   return { open, close, ask: addQuestion };
 }
