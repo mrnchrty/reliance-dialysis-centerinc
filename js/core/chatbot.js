@@ -225,14 +225,6 @@ function answerFor(text) {
   return { text: FALLBACK, action: null, quickTopics: QUICK_TOPICS };
 }
 
-function greetedBefore() {
-  try { return sessionStorage.getItem('chatbot-greeted') === '1'; } catch { return false; }
-}
-
-function markGreeted() {
-  try { sessionStorage.setItem('chatbot-greeted', '1'); } catch { /* storage unavailable: greet again next open */ }
-}
-
 export function renderChatbot(container, { onNavigate = null, compact = false } = {}) {
   if (!(container instanceof Element)) return null;
   container.className = `chatbot ${compact ? 'chatbot-compact' : ''}`;
@@ -293,14 +285,11 @@ export function renderChatbot(container, { onNavigate = null, compact = false } 
     appendBot(answer.text, { action: answer.action, quickTopics: answer.quickTopics });
   }
 
-  // The greeting appears once per session, on the first open.
+  // The greeting shows whenever the transcript is empty. Closing and reopening keeps the transcript, so it does not repeat.
   const open = () => {
     panel.hidden = false;
     toggle.setAttribute('aria-expanded', 'true');
-    if (!greetedBefore() && !messages.children.length) {
-      appendBot(GREETING, { quickTopics: QUICK_TOPICS });
-      markGreeted();
-    }
+    if (!messages.children.length) appendBot(GREETING, { quickTopics: QUICK_TOPICS });
     input.focus();
   };
 
