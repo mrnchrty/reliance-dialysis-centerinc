@@ -6,13 +6,14 @@ import { requiredDocumentTypes, prettyDocumentType } from './forms.js';
 
 export const ALLOWED_MIME_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
 export const MAX_FILE_SIZE = 10 * 1024 * 1024;
+export const PATIENT_MAX_FILE_SIZE = 5 * 1024 * 1024;
 export const PATIENT_BUCKET = 'patient-documents';
 export const AUTHORIZED_BUCKET = 'authorized-medical-files';
 
-export function validateUpload(file) {
+export function validateUpload(file, maxBytes = MAX_FILE_SIZE) {
   if (!file) throw new Error('Choose a file first.');
   if (!ALLOWED_MIME_TYPES.includes(file.type)) throw new Error('Allowed file types are PDF, JPEG, PNG, and WebP.');
-  if (file.size <= 0 || file.size > MAX_FILE_SIZE) throw new Error('File size must be greater than zero and no larger than 10 MB.');
+  if (file.size <= 0 || file.size > maxBytes) throw new Error(`File size must be greater than zero and no larger than ${Math.round(maxBytes / (1024 * 1024))} MB.`);
   if (/[\\/]/.test(file.name) || file.name.includes('..')) throw new Error('The filename contains unsupported characters.');
   return true;
 }
@@ -32,7 +33,7 @@ async function verifyPrivateObject(bucket, path) {
 }
 
 export async function uploadPatientDocument({ context, file, documentType, replacesDocumentId = null, config }) {
-  validateUpload(file);
+  validateUpload(file, PATIENT_MAX_FILE_SIZE);
   const types = requiredDocumentTypes(config);
   if (!types.includes(documentType)) throw new Error('Select one of the configured required document categories.');
   const client = await getSupabase();

@@ -12,7 +12,7 @@ import {
   loadAvailabilityForMonth, availabilityByDate, renderAvailabilityCalendar,
   renderTimeSlotPicker, monthDate
 } from '../core/calendar.js';
-import { uploadPatientDocument, openDocument, documentReadiness, renderDocumentStatus, documentMeta, validateUpload } from '../core/documents.js';
+import { uploadPatientDocument, openDocument, documentReadiness, renderDocumentStatus, documentMeta, validateUpload, PATIENT_MAX_FILE_SIZE } from '../core/documents.js';
 import {
   toast, openModal, confirmDialog, renderTable, renderKeyValue, renderTimeline,
   rawHtml, renderSectionHeader, renderStatCard, validateForm, setFormMessage, withButton, showLoading
@@ -194,7 +194,7 @@ function pickReplacementFile(doc, appointmentId, api, modal) {
     const file = input.files?.[0];
     if (!file) return;
     try {
-      validateUpload(file);
+      validateUpload(file, PATIENT_MAX_FILE_SIZE);
       const config = await rpc('get_system_config');
       await uploadPatientDocument({ context: api.context, file, documentType: doc.document_type, replacesDocumentId: doc.document_id, config });
       toast(`${prettyDocumentType(doc.document_type)} replaced and sent for staff verification.`, 'success');
@@ -297,7 +297,7 @@ function documentUploadCard({ type, readiness, context, config, onUploaded }) {
     ${canUpload ? `<div class="upload-drop">
       <label for="${id}">Upload ${canUpload ? 'replacement' : 'new'} file <span class="required" title="Required">*</span></label>
       <input id="${id}" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" data-doc-file />
-      <small class="field-hint">PDF, JPEG, PNG or WebP; maximum 10 MB. Private Storage only.</small>
+      <small class="field-hint">PDF, JPEG, PNG or WebP; maximum 5 MB. Private Storage only.</small>
       <button type="button" class="btn btn-primary btn-small" data-doc-upload disabled>Upload document</button>
     </div>` : '<p class="muted">No replacement is required unless staff marks this document outdated, rejected, or in need of correction.</p>'}
   </article>`;
