@@ -6,10 +6,8 @@ export const WEEKDAY_NAMES = {
   1: 'Monday', 2: 'Tuesday', 3: 'Wednesday', 4: 'Thursday', 5: 'Friday', 6: 'Saturday', 7: 'Sunday'
 };
 
-export const CIVIL_STATUS_OPTIONS = ['Single', 'Married', 'Widowed', 'Separated', 'Divorced'];
-
 export const PERSONAL_LABELS = {
-  full_name: 'Full name', sex: 'Gender', date_of_birth: 'Birthdate', civil_status: 'Civil status',
+  full_name: 'Full name', sex: 'Gender', date_of_birth: 'Birthdate',
   contact_number: 'Contact number', address: 'Home address'
 };
 
@@ -85,10 +83,9 @@ export function ageFromBirthdate(iso, today = manilaTodayISO()) {
 }
 
 // The personal details shared by sign-up and the profile form, in the order: name, gender, age, birthdate,
-// civil status, contact number, home address. Age is calculated from the birthdate and is never saved on its own.
+// contact number, home address. Age is calculated from the birthdate and is never saved on its own.
 function personalDetailFields(patient = {}) {
   const sex = patient.sex || '';
-  const civil = patient.civil_status || '';
   return `${inputField({ name: 'full_name', label: 'Full name', value: patient.full_name || '', required: true, placeholder: 'As written on your identification', autocomplete: 'name', className: 'span-2' })}
     <div class="form-field">
       <label for="field-sex">Gender <span class="required" title="Required">*</span></label>
@@ -100,13 +97,6 @@ function personalDetailFields(patient = {}) {
     ${otherTextField({ name: 'sex_other', label: 'Specify gender', value: patient.sex_other || '' })}
     ${inputField({ name: 'age', label: 'Age', value: ageFromBirthdate(patient.date_of_birth), attrs: 'readonly', hint: 'Calculated from your birthdate.' })}
     ${inputField({ name: 'date_of_birth', label: 'Birthdate', type: 'date', value: patient.date_of_birth || '', required: true, max: manilaTodayISO() })}
-    <div class="form-field">
-      <label for="field-civil_status">Civil status <span class="required" title="Required">*</span></label>
-      <select id="field-civil_status" name="civil_status" required>
-        <option value="" disabled${!civil ? ' selected' : ''}>${SELECT_PLACEHOLDER}</option>
-        ${CIVIL_STATUS_OPTIONS.map((v) => `<option value="${esc(v)}"${civil === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}
-      </select><small class="field-error" aria-live="polite"></small>
-    </div>
     ${inputField({ name: 'contact_number', label: 'Contact number', value: patient.contact_number || '', required: true, placeholder: 'Phone or mobile number', autocomplete: 'tel' })}
     ${textareaField({ name: 'address', label: 'Home address', value: patient.address || '', required: true, placeholder: 'House / street, barangay, city, province', rows: 2, className: 'span-2' })}`;
 }
@@ -224,7 +214,6 @@ export function readPersonalForm(form) {
     date_of_birth: data.date_of_birth || null,
     sex: String(data.sex || '').trim(),
     sex_other: data.sex === 'Other' ? sexOther : null,
-    civil_status: String(data.civil_status || '').trim() || null,
     address: String(data.address || '').trim(),
     contact_number: String(data.contact_number || '').trim()
   };
