@@ -669,7 +669,6 @@ async function renderMyRecords(container, api) {
         ${renderKeyValue([
           ['Full name', patient.full_name], ['Date of birth', formatDate(patient.date_of_birth)], ['Sex', patient.sex_other || patient.sex],
           ['Contact number', patient.contact_number], ['Address', patient.address],
-          ['Emergency contact', patient.emergency_contact_name ? `${patient.emergency_contact_name} · ${patient.emergency_contact_number}` : null],
           ['Height', medical.height ? `${medical.height} cm` : null], ['Baseline weight (general profile)', medical.weight ? `${medical.weight} kg` : null],
           ['Blood type', medical.blood_type], ['Diagnosis', medical.diagnosis], ['Allergies', medical.allergies],
           ['Existing medical conditions', medical.existing_medical_conditions], ['Previous surgeries', medical.previous_surgeries],

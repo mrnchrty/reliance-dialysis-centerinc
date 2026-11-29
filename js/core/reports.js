@@ -31,7 +31,6 @@ export function appointmentReportHtml(detail, { preparedBy = '', purpose = 'Appo
       ['Patient ID', shortId(p.patient_id)], ['Full name', p.full_name], ['Email', p.email],
       ['Date of birth', formatDate(p.date_of_birth)], ['Sex', p.sex_other || p.sex],
       ['Contact number', p.contact_number], ['Address', p.address],
-      ['Emergency contact', p.emergency_contact_name ? `${p.emergency_contact_name} · ${p.emergency_contact_number}` : null]
     ])}
     <h2>Medical profile</h2>
     ${renderKeyValue([

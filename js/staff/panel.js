@@ -730,7 +730,6 @@ async function renderPatientRecord(container, api) {
         ${renderKeyValue([
           ['Patient ID', shortId(p.patient_id)], ['Full name', p.full_name], ['Email', p.email], ['Account status', p.account_status],
           ['Date of birth', formatDate(p.date_of_birth)], ['Sex', p.sex_other || p.sex], ['Contact', p.contact_number], ['Address', p.address],
-          ['Emergency contact', p.emergency_contact_name ? `${p.emergency_contact_name} · ${p.emergency_contact_number}` : null]
         ])}
       </section>
       <aside class="card"><div class="card-header"><div><h2>Medical profile</h2><p>Baseline weight is separate from session weights.</p></div></div>

@@ -37,7 +37,7 @@ export async function loadRoleContext() {
   const [staffResult, patientResult] = await Promise.all([
     client.from('staff').select('staff_id,user_id,email,full_name,position,role,contact_number,account_status,permissions,last_login_at')
       .eq('user_id', user.id).maybeSingle(),
-    client.from('patients').select('patient_id,user_id,email,full_name,date_of_birth,sex,sex_other,address,contact_number,emergency_contact_name,emergency_contact_number,account_status,profile_completed_at,created_at')
+    client.from('patients').select('patient_id,user_id,email,full_name,date_of_birth,sex,sex_other,address,contact_number,account_status,profile_completed_at,created_at')
       .eq('user_id', user.id).maybeSingle()
   ]);
   if (staffResult.error) throw new ApiError(staffResult.error.message, staffResult.error);

@@ -135,8 +135,7 @@ BEGIN
   IF v_patient.patient_id IS NULL THEN RAISE EXCEPTION 'Active patient account required.'; END IF;
 
   IF v_patient.full_name IS NULL OR v_patient.date_of_birth IS NULL OR v_patient.sex IS NULL
-     OR v_patient.address IS NULL OR v_patient.contact_number IS NULL
-     OR v_patient.emergency_contact_name IS NULL OR v_patient.emergency_contact_number IS NULL THEN
+     OR v_patient.address IS NULL OR v_patient.contact_number IS NULL THEN
     RAISE EXCEPTION 'Complete your personal profile before booking.';
   END IF;
   SELECT * INTO v_medical FROM public.patient_medical_profiles WHERE patient_id = v_patient.patient_id;

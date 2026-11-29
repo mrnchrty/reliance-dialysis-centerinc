@@ -10,9 +10,7 @@ export const CIVIL_STATUS_OPTIONS = ['Single', 'Married', 'Widowed', 'Separated'
 
 export const PERSONAL_LABELS = {
   full_name: 'Full name', sex: 'Gender', date_of_birth: 'Birthdate', civil_status: 'Civil status',
-  contact_number: 'Contact number', address: 'Home address',
-  emergency_contact_name: 'Emergency contact name', emergency_contact_relationship: 'Relationship to emergency contact',
-  emergency_contact_number: 'Emergency contact number'
+  contact_number: 'Contact number', address: 'Home address'
 };
 
 export const MEDICAL_LABELS = {
@@ -113,7 +111,7 @@ function personalDetailFields(patient = {}) {
     ${textareaField({ name: 'address', label: 'Home address', value: patient.address || '', required: true, placeholder: 'House / street, barangay, city, province', rows: 2, className: 'span-2' })}`;
 }
 
-// Sign-up step 1: personal details only. Emergency contact is collected later in the profile.
+// Sign-up step 1: personal details only.
 export function personalSignupFields(patient = {}) {
   return `<div class="form-grid">${personalDetailFields(patient)}</div>`;
 }
@@ -122,9 +120,6 @@ export function personalProfileFields(patient = {}, { includeEmail = true } = {}
   return `<div class="form-grid">
     ${includeEmail ? inputField({ name: 'email', label: 'Account email', value: patient.email || '', required: false, attrs: 'readonly', hint: 'Account email is managed through Supabase Auth.' }) : ''}
     ${personalDetailFields(patient)}
-    ${inputField({ name: 'emergency_contact_name', label: 'Emergency contact name', value: patient.emergency_contact_name || '', required: true })}
-    ${inputField({ name: 'emergency_contact_relationship', label: 'Relationship to emergency contact', value: patient.emergency_contact_relationship || '', required: true, placeholder: 'e.g. Spouse, Parent, Sibling' })}
-    ${inputField({ name: 'emergency_contact_number', label: 'Emergency contact number', value: patient.emergency_contact_number || '', required: true, autocomplete: 'tel' })}
   </div>`;
 }
 
@@ -233,12 +228,6 @@ export function readPersonalForm(form) {
     address: String(data.address || '').trim(),
     contact_number: String(data.contact_number || '').trim()
   };
-  // Sign-up does not show emergency contact fields, so do not write blanks over saved values.
-  if (form.querySelector('[name="emergency_contact_name"]')) {
-    values.emergency_contact_name = String(data.emergency_contact_name || '').trim();
-    values.emergency_contact_relationship = String(data.emergency_contact_relationship || '').trim();
-    values.emergency_contact_number = String(data.emergency_contact_number || '').trim();
-  }
   return values;
 }
 
