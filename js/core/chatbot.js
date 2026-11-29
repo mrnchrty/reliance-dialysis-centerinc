@@ -235,7 +235,7 @@ export function renderChatbot(container, { onNavigate = null, compact = false } 
   if (!(container instanceof Element)) return null;
   container.className = `chatbot ${compact ? 'chatbot-compact' : ''}`;
   container.innerHTML = `
-    <button type="button" class="chatbot-toggle" aria-expanded="false" data-i18n-attr="aria-label:chat.open_aria"><span aria-hidden="true">?</span><span class="chatbot-toggle-label" data-i18n="chat.toggle"></span></button>
+    <button type="button" class="chatbot-toggle" aria-expanded="false" data-i18n-attr="aria-label:chat.open_aria"><span aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span><span class="chatbot-toggle-label" data-i18n="chat.toggle"></span></button>
     <section class="chatbot-panel" hidden data-i18n-attr="aria-label:chat.panel_aria">
       <header><div><strong class="chatbot-title"><span aria-hidden="true" style="height:8px; width:8px; background-color:#22c55e; border-radius:50%; display:inline-block; margin-right:6px; box-shadow: 0 0 0 2px rgba(34,197,94,0.3);"></span><span data-i18n="chat.title"></span></strong><small data-i18n="chat.subtitle"></small></div><button type="button" class="icon-btn chatbot-close" data-i18n-attr="aria-label:chat.close_aria">×</button></header>
       <div class="chatbot-messages" aria-live="polite"></div>
