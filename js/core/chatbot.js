@@ -190,6 +190,29 @@ const RULES = [
       text: 'Your safety is our priority. For details about our accreditation, staff qualifications, and infection-control practices, please contact the center directly.',
       action: CALL_ACTION
     })
+  },
+  // 21. Conversational fillers: only reached when no topic matched above
+  {
+    test: /\b(hello|hi|hey|good morning|good afternoon|good evening)\b/,
+    reply: () => ({
+      text: 'Hello! Welcome to Reliance Dialysis Center. 👋 How can I help you today? You can ask me about our services, booking an appointment, or preparing your documents.',
+      action: null,
+      quickTopics: QUICK_TOPICS
+    })
+  },
+  {
+    test: /\b(thank|thanks|ty)\b/,
+    reply: () => ({
+      text: 'You\'re welcome! If you have any more questions about the center or how to book, feel free to ask. Take care!',
+      action: null
+    })
+  },
+  {
+    test: /\b(bye|goodbye|see you)\b/,
+    reply: () => ({
+      text: 'Thank you for reaching out to Reliance Dialysis Center. Have a great day and stay safe!',
+      action: null
+    })
   }
 ];
 
