@@ -35,11 +35,35 @@ const CALL_ACTION = { label: '📞 Call the Center', href: 'tel:+639691613662' }
 const REGISTER_ACTION = { label: 'Register to book', href: '/public/auth.html?mode=register&redirect=%2Fpatient%2F' };
 const LOGIN_BOOK_ACTION = { label: 'Login to Book', href: '/public/auth.html?mode=login&redirect=%2Fpatient%2F' };
 
+// Typo tolerance: one-letter mistakes (including swapped letters) in keywords of 5+ letters are corrected before matching.
+const TYPO_KEYWORDS = ['appointment', 'schedule', 'document', 'documents', 'booking', 'register', 'password', 'dialysis', 'hemodialysis', 'philhealth', 'hours', 'contact', 'medicine', 'prescription', 'nephrologist', 'endorsement', 'abstract', 'laboratory', 'identification', 'treatment', 'session', 'location', 'address'];
+
+function editDistance(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 0; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+  }
+  return d[a.length][b.length];
+}
+
+function correctTypos(q) {
+  return q.split(/([^a-z]+)/).map((token) => {
+    if (token.length < 5 || !/^[a-z]+$/.test(token) || TYPO_KEYWORDS.includes(token)) return token;
+    const match = TYPO_KEYWORDS.find((k) => editDistance(token, k) <= 1);
+    return match || token;
+  }).join('');
+}
+
 // Ordered rules: the first match wins. Medical refusal comes first, then Reliance workflows, then general education, then the fallback.
 const RULES = [
   // 1. Medical refusal (identity and safety)
   {
-    test: /(diagnos|symptom|\bpain\b|\bdos(e|age)\b|prescrib|medicin|medication|what should i (eat|take|do))/,
+    test: /(diagnos|symptom|\bpain\b|\bdos(e|age)\b|prescrib|medicin|medication|what should i (eat|take|do)|gamot|reseta|sakit)/,
     reply: () => ({ text: MEDICAL_REFUSAL, action: CALL_ACTION, quickTopics: QUICK_TOPICS })
   },
   // 2. Scope and capability questions
@@ -73,7 +97,7 @@ const RULES = [
   },
   // 6. Required documents
   {
-    test: /(document|upload|endorsement|abstract|laborator|identification|\bid\b)/,
+    test: /(document|dokumento|upload|endorsement|abstract|laborator|identification|\bid\b)/,
     reply: () => ({
       text: 'Required categories are Nephrologist’s Endorsement, Medical Abstract, Latest Laboratory Results, and Valid Identification. Files must be PDF, JPEG, PNG, or WebP and no larger than 5 MB each. Blood typing and PhilHealth documents can be added later from My Records.',
       action: null
@@ -81,7 +105,7 @@ const RULES = [
   },
   // 7. Cost and coverage: staff confirms, since coverage is not stated here
   {
-    test: /(\bcost|\bprice|\bpay|\bmoney|\bfree\b|philhealth|\bfees?\b|how much)/,
+    test: /(\bcost|\bprice|\bpay|\bmoney|\bfree\b|philhealth|\bfees?\b|how much|magkano|bayad|libre)/,
     reply: () => ({
       text: 'Costs and coverage depend on your PhilHealth eligibility and the services covered. Some medications or lab tests may be charged separately. Please confirm the details with the center staff before your first session.',
       action: CALL_ACTION
@@ -97,7 +121,7 @@ const RULES = [
   },
   // 9. Booking steps
   {
-    test: /(\bbook\b|appointment|schedule|register|create account)/,
+    test: /(\bbook\b|appointment|schedule|register|create account|mag[ -]?(book|schedule|appointment)|paano.*(book|schedule|appointment))/,
     reply: () => ({
       text: 'The steps are: 1) Create your account, 2) Complete your medical information, 3) Upload your required documents, 4) Request your dialysis schedule, 5) Wait for staff confirmation.',
       action: REGISTER_ACTION
@@ -113,7 +137,7 @@ const RULES = [
   },
   // 11. Hours, location, and contact
   {
-    test: /(hour|\bopen\b|sunday|monday|operating|contact|email|phone|address|location)/,
+    test: /(hour|oras|sarado|bukas ba|\bopen\b|sunday|monday|operating|contact|email|phone|address|location)/,
     reply: () => ({
       text: 'Operating hours are Monday–Saturday, 8:00 AM–5:00 PM; the center is closed on Sundays. You can reach us at 0969 161 3662 or redci.mabini@thebestrenalcare.com. Address: Mabini Community Hospital, Sitio Mailayin, Brgy. Pulong Niogan, Mabini, Batangas. Hours are subject to final center confirmation.',
       action: CALL_ACTION
@@ -161,7 +185,7 @@ const RULES = [
   },
   // 17. General education: diet
   {
-    test: /(\beat\b|food|diet|drink|fluid|sodium|potassium|phosphorus)/,
+    test: /(\beat\b|food|kain|pagkain|diet|drink|fluid|sodium|potassium|phosphorus)/,
     reply: () => ({
       text: 'Patients generally need to limit sodium, potassium, phosphorus, and fluids. High-potassium foods (such as bananas and potatoes) and processed foods are usually restricted. Please consult your nephrologist for a tailored meal plan.',
       action: null
@@ -193,7 +217,7 @@ const RULES = [
   },
   // 21. Conversational fillers: only reached when no topic matched above
   {
-    test: /\b(hello|hi|hey|good morning|good afternoon|good evening)\b/,
+    test: /\b(hello|hi|hey|good morning|good afternoon|good evening|kumusta|magandang (umaga|hapon|gabi))\b/,
     reply: () => ({
       text: 'Hello! Welcome to Reliance Dialysis Center. 👋 How can I help you today? You can ask me about our services, booking an appointment, or preparing your documents.',
       action: null,
@@ -201,14 +225,14 @@ const RULES = [
     })
   },
   {
-    test: /\b(thank|thanks|ty)\b/,
+    test: /\b(thank|thanks|ty|salamat)\b/,
     reply: () => ({
       text: 'You\'re welcome! If you have any more questions about the center or how to book, feel free to ask. Take care!',
       action: null
     })
   },
   {
-    test: /\b(bye|goodbye|see you)\b/,
+    test: /\b(bye|goodbye|see you|paalam)\b/,
     reply: () => ({
       text: 'Thank you for reaching out to Reliance Dialysis Center. Have a great day and stay safe!',
       action: null
@@ -217,7 +241,7 @@ const RULES = [
 ];
 
 function answerFor(text) {
-  const q = String(text || '').toLowerCase().trim();
+  const q = correctTypos(String(text || '').toLowerCase().trim());
   for (const rule of RULES) {
     if (rule.test.test(q)) return rule.reply(q);
   }
@@ -248,7 +272,11 @@ export function renderChatbot(container, { onNavigate = null, compact = false } 
   const input = $('#chatbot-question', container);
   const close = () => { panel.hidden = true; toggle.setAttribute('aria-expanded', 'false'); };
 
+  let lastAction = null;
+  const AFFIRMATIVE = /^(yes|yeah|yep|yup|sure|ok|okay|oo|opo|sige)[.!]?$/i;
+
   function appendBot(text, { action = null, quickTopics = null } = {}) {
+    lastAction = action;
     const bot = el('p', { class: 'chatbot-bot', text });
     bot.style.whiteSpace = 'pre-line';
     messages.append(bot);
@@ -280,9 +308,23 @@ export function renderChatbot(container, { onNavigate = null, compact = false } 
   }
 
   function addQuestion(question) {
-    const answer = answerFor(question);
     messages.append(el('p', { class: 'chatbot-user', text: question }));
-    appendBot(answer.text, { action: answer.action, quickTopics: answer.quickTopics });
+    let answer;
+    if (AFFIRMATIVE.test(question.trim())) {
+      answer = lastAction
+        ? { text: 'Great. Use the button below to continue.', action: lastAction }
+        : { text: 'Okay! What else can I help you with?', action: null, quickTopics: QUICK_TOPICS };
+    } else {
+      answer = answerFor(question);
+    }
+    // Short typing indicator so the reply feels like a person is answering.
+    const typing = el('p', { class: 'chatbot-bot chatbot-typing', text: 'Typing…' });
+    messages.append(typing);
+    messages.scrollTop = messages.scrollHeight;
+    setTimeout(() => {
+      typing.remove();
+      appendBot(answer.text, { action: answer.action, quickTopics: answer.quickTopics });
+    }, 600);
   }
 
   // The greeting shows whenever the transcript is empty. Closing and reopening keeps the transcript, so it does not repeat.
