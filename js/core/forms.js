@@ -6,9 +6,18 @@ export const WEEKDAY_NAMES = {
   1: 'Monday', 2: 'Tuesday', 3: 'Wednesday', 4: 'Thursday', 5: 'Friday', 6: 'Saturday', 7: 'Sunday'
 };
 
+export const MUNICIPALITIES = [
+  'Agoncillo', 'Alitagtag', 'Balayan', 'Balete', 'Batangas City', 'Bauan', 'Calaca', 'Calatagan', 'Cuenca', 'Ibaan',
+  'Laurel', 'Lemery', 'Lian', 'Lipa City', 'Lobo', 'Mabini', 'Malvar', 'Mataasnakahoy', 'Nasugbu', 'Padre Garcia',
+  'Rosario', 'San Jose', 'San Juan', 'San Luis', 'San Nicolas', 'San Pascual', 'Santa Teresita', 'Santo Tomas',
+  'Taal', 'Talisay', 'Tanauan City', 'Taysan', 'Tingloy', 'Tuy', 'Outside Batangas'
+];
+
+export const MATCHED_MUNICIPALITY_SOURCE = 'Matched from address - staff to confirm';
+
 export const PERSONAL_LABELS = {
   full_name: 'Full name', sex: 'Gender', date_of_birth: 'Birthdate',
-  contact_number: 'Contact number', address: 'Home address'
+  contact_number: 'Contact number', address: 'Home address', municipality: 'Municipality'
 };
 
 export const MEDICAL_LABELS = {
@@ -98,7 +107,9 @@ function personalDetailFields(patient = {}) {
     ${inputField({ name: 'age', label: 'Age', value: ageFromBirthdate(patient.date_of_birth), attrs: 'readonly', hint: 'Calculated from your birthdate.' })}
     ${inputField({ name: 'date_of_birth', label: 'Birthdate', type: 'date', value: patient.date_of_birth || '', required: true, max: manilaTodayISO() })}
     ${inputField({ name: 'contact_number', label: 'Contact number', value: patient.contact_number || '', required: true, placeholder: 'Phone or mobile number', autocomplete: 'tel' })}
-    ${textareaField({ name: 'address', label: 'Home address', value: patient.address || '', required: true, placeholder: 'House / street, barangay, city, province', rows: 2, className: 'span-2' })}`;
+    ${textareaField({ name: 'address', label: 'Home address', value: patient.address || '', required: true, placeholder: 'House / street, barangay, city, province', rows: 2, className: 'span-2' })}
+    ${selectField({ name: 'municipality', label: 'Municipality', options: MUNICIPALITIES, value: patient.municipality || '', required: true,
+      hint: patient.municipality_source === MATCHED_MUNICIPALITY_SOURCE ? 'Matched from your address. Please confirm it is correct.' : 'Municipality of residence in Batangas, or Outside Batangas.' })}`;
 }
 
 // Sign-up step 1: personal details only.
@@ -215,6 +226,7 @@ export function readPersonalForm(form) {
     sex: String(data.sex || '').trim(),
     sex_other: data.sex === 'Other' ? sexOther : null,
     address: String(data.address || '').trim(),
+    municipality: String(data.municipality || '').trim() || null,
     contact_number: String(data.contact_number || '').trim()
   };
   return values;

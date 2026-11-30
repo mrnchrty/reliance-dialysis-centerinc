@@ -8,7 +8,7 @@ import {
 import { getSupabase, rpc } from '../core/supabase.js';
 import { guardRole } from '../core/auth.js';
 import { setupPanel } from '../core/layout.js';
-import { slotDisplay, prettyDocumentType, configTimeSlots, configOperatingDays, WEEKDAY_NAMES } from '../core/forms.js';
+import { slotDisplay, prettyDocumentType, configTimeSlots, configOperatingDays, WEEKDAY_NAMES, MUNICIPALITIES, MATCHED_MUNICIPALITY_SOURCE } from '../core/forms.js';
 import { renderMonthCalendar, monthDate } from '../core/calendar.js';
 import { openDocument, renderDocumentStatus, documentMeta, uploadAuthorizedMedicalFile } from '../core/documents.js';
 import {
@@ -623,7 +623,7 @@ async function openMachineSlotsModal(machine, api) {
   const today = manilaTodayISO();
   const modal = openModal({
     title: `${machine.machine_code} slots`,
-    subtitle: 'Live MACHINE_SLOTS rows for the selected date.',
+    subtitle: 'Live MACHINE_SLOTS rows for the selected date. Close an unbooked slot to stop new bookings; booked slots must be rescheduled or cancelled first.',
     content: `<div class="form-grid"><div class="form-field"><label for="slot-date">Schedule date</label><input id="slot-date" type="date" value="${today}" /></div></div><div id="slot-list" style="margin-top:1rem"></div>`,
     actions: [{ label: 'Close', class: 'btn-secondary' }]
   });
@@ -641,12 +641,26 @@ async function openMachineSlotsModal(machine, api) {
           { label: 'Slot', render: (s) => esc(s.slot_key) },
           { label: 'Status', render: (s) => badge(s.slot_status) },
           { label: 'Appointment', render: (s) => s.appointment_id ? shortId(s.appointment_id) : '—' },
-          { label: 'Source', render: (s) => esc(s.capacity_source || 'Generated') }
+          { label: 'Source', render: (s) => esc(s.capacity_source || 'Generated') },
+          { label: 'Schedule', className: 'actions', render: (s) => s.appointment_id ? '<span class="field-hint">Booked</span>'
+            : s.slot_status === 'Available' ? `<button type="button" class="btn btn-secondary btn-small" data-set-slot="${esc(s.machine_slot_id)}" data-status="Maintenance">Close</button>`
+            : s.slot_status === 'Maintenance' ? `<button type="button" class="btn btn-primary btn-small" data-set-slot="${esc(s.machine_slot_id)}" data-status="Available">Open</button>`
+            : '—' }
         ],
         rows: data || [],
         emptyTitle: 'No slots for this date',
         emptyMessage: 'Capacity is generated for configured operating days and active machines.'
       });
+      $$('[data-set-slot]', holder).forEach((button) => button.addEventListener('click', async (event) => {
+        const status = button.dataset.status;
+        try {
+          await withButton(event.currentTarget, async () => {
+            await rpc('set_machine_slot_status', { p_machine_slot_id: button.dataset.setSlot, p_status: status, p_remarks: null });
+          }, { label: 'Saving…' });
+          toast(status === 'Maintenance' ? 'Slot closed for new bookings.' : 'Slot opened for booking.', 'success');
+          await loadSlots();
+        } catch (error) { toast(error.message, 'error'); }
+      }));
     } catch (error) {
       holder.innerHTML = `<div class="state-card state-error"><h3>Unable to load slots</h3><p>${esc(error.message)}</p></div>`;
     }
@@ -733,6 +747,17 @@ async function renderPatientRecord(container, api) {
     </div>`;
   }
 
+  function municipalityLabel(p) {
+    if (!p.municipality) return 'Not recorded';
+    return p.municipality_source === MATCHED_MUNICIPALITY_SOURCE ? `${p.municipality} (matched from address, to confirm)` : p.municipality;
+  }
+
+  function municipalityConfirmForm(p) {
+    return `<form id="municipality-confirm-form" novalidate style="margin-top:1rem"><div class="form-grid">
+      ${selectField({ name: 'municipality', label: 'Confirm or correct municipality', options: MUNICIPALITIES, value: p.municipality || '', required: true })}
+    </div><div class="form-actions"><button type="button" class="btn btn-primary" data-confirm-municipality>Confirm municipality</button></div></form>`;
+  }
+
   function overview() {
     const p = state.record.patient || {};
     const m = state.record.medical_profile || {};
@@ -740,8 +765,9 @@ async function renderPatientRecord(container, api) {
       <section class="card"><div class="card-header"><div><h2>Patient overview</h2><p>Authorized staff view of PATIENTS and PATIENT_MEDICAL_PROFILES.</p></div></div>
         ${renderKeyValue([
           ['Patient ID', shortId(p.patient_id)], ['Full name', p.full_name], ['Email', p.email], ['Account status', p.account_status],
-          ['Date of birth', formatDate(p.date_of_birth)], ['Sex', p.sex_other || p.sex], ['Contact', p.contact_number], ['Address', p.address],
+          ['Date of birth', formatDate(p.date_of_birth)], ['Sex', p.sex_other || p.sex], ['Contact', p.contact_number], ['Address', p.address], ['Municipality', municipalityLabel(p)],
         ])}
+        ${p.municipality_source === MATCHED_MUNICIPALITY_SOURCE ? municipalityConfirmForm(p) : ''}
       </section>
       <aside class="card"><div class="card-header"><div><h2>Medical profile</h2><p>Baseline weight is separate from session weights.</p></div></div>
         ${renderKeyValue([
@@ -839,6 +865,17 @@ async function renderPatientRecord(container, api) {
     });
     $('#patient-record-select', container)?.append(selector);
     $$('[data-tab]', container).forEach((button) => button.addEventListener('click', async () => { state.tab = button.dataset.tab; api.setParams({ patient_id: state.patientId || null, tab: state.tab }); await render(); }));
+    $('[data-confirm-municipality]', container)?.addEventListener('click', async (event) => {
+      const value = formData($('#municipality-confirm-form', container)).municipality;
+      if (!value) { toast('Select a municipality.', 'error'); return; }
+      try {
+        await withButton(event.currentTarget, async () => {
+          await rpc('confirm_patient_municipality', { p_patient_id: state.patientId, p_municipality: value });
+        }, { label: 'Saving…' });
+        toast('Municipality confirmed.', 'success');
+        await render();
+      } catch (error) { toast(error.message, 'error'); }
+    });
 
     if (state.record) {
       $$('[data-doc-preview]', container).forEach((button) => button.addEventListener('click', async () => {

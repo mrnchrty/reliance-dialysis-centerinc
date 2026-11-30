@@ -628,9 +628,15 @@ async function renderMachineScheduleConfiguration(container, api) {
 
 async function renderAnalytics(container, api) {
   showLoading(container, 'Loading analytics workspace…');
-  const state = { start: addDays(manilaTodayISO(), -29), end: manilaTodayISO(), granularity: 'daily', bundle: null };
+  const state = { start: addDays(manilaTodayISO(), -29), end: manilaTodayISO(), granularity: 'daily', bundle: null, insights: null };
   async function load() {
     state.bundle = await rpc('get_analytics_bundle', { p_start_date: state.start, p_end_date: state.end, p_granularity: state.granularity });
+    try {
+      state.insights = await rpc('get_analytics_insights', { p_start_date: state.start, p_end_date: state.end });
+    } catch (error) {
+      state.insights = null;
+      toast(`Insights unavailable: ${error.message}`, 'error');
+    }
   }
   function render() {
     const b = state.bundle;
@@ -675,6 +681,7 @@ async function renderAnalytics(container, api) {
           ${chartCard({ title: 'Demand by time slot', subtitle: 'Requested time windows', body: horizontalBars({ items: demandSlots.map((r) => ({ label: slotDisplay({}, r.label), value: r.requests })) }) })}
           ${chartCard({ title: 'Demand by weekday', subtitle: 'Requested dates', body: horizontalBars({ items: demandDays.map((r) => ({ label: r.label, value: r.requests })) }), className: 'span-2' })}
         </div>
+        ${renderInsights(state.insights)}
       </div>`;
     $('#analytics-form', container)?.addEventListener('submit', (event) => event.preventDefault());
     $('[data-load-analytics]', container)?.addEventListener('click', async (event) => {
@@ -689,6 +696,54 @@ async function renderAnalytics(container, api) {
   }
   await load();
   render();
+}
+
+function renderInsights(ins) {
+  if (!ins) return '<section class="card"><div class="card-header"><div><h2>Insights</h2><p>Unavailable for this range.</p></div></div></section>';
+  const pct = (v) => (v === null || v === undefined ? '—' : `${v}%`);
+  const recs = ins.recommendations || [];
+  const attendance = ins.attendance || {};
+  const recurring = ins.recurring || {};
+  const demo = ins.demographics || {};
+  return `<div class="panel-stack">
+    <section class="card"><div class="card-header"><div><h2>Recommendations</h2><p>Rule-based, from recorded outcomes in the selected range. Thresholds: ${esc(JSON.stringify(ins.thresholds || {}))}</p></div></div>
+      ${recs.length ? `<ul class="insight-list">${recs.map((r) => `<li><span class="badge ${r.severity === 'warning' ? 'badge-warning' : 'badge-neutral'}">${esc(r.severity === 'warning' ? 'Action' : 'Note')}</span> <strong>${esc(r.area)}:</strong> ${esc(r.message)}</li>`).join('')}</ul>` : '<p class="field-hint">No recommendations for this range.</p>'}
+    </section>
+    <section class="card"><div class="card-header"><div><h2>Patient demographics</h2><p>Patients registered on or before the end date. Age is calculated as of today.</p></div></div>
+      ${renderTable({ columns: [
+        { label: 'Age group', render: (r) => esc(r.age_group) }, { label: 'Sex', render: (r) => esc(r.sex) }, { label: 'Patients', render: (r) => esc(r.patients) }
+      ], rows: demo.age_sex || [], emptyTitle: 'No patients yet', emptyMessage: 'Demographics appear once patients register.' })}
+      <h3 style="margin-top:1rem">By municipality</h3>
+      ${renderTable({ columns: [
+        { label: 'Municipality', render: (r) => esc(r.municipality) }, { label: 'Patients', render: (r) => esc(r.patients) },
+        { label: 'To confirm', render: (r) => esc(r.to_confirm) }
+      ], rows: demo.municipality || [], emptyTitle: 'No municipality data', emptyMessage: 'Municipality is recorded on the patient profile.' })}
+    </section>
+    <section class="card"><div class="card-header"><div><h2>Attendance outcomes</h2><p>Recorded outcomes only. Scheduled means not yet recorded.</p></div></div>
+      ${renderKeyValue([
+        ['Attended', attendance.attended ?? 0], ['Missed', attendance.missed ?? 0], ['Cancelled', attendance.cancelled ?? 0],
+        ['Scheduled, not yet recorded', attendance.scheduled_not_recorded ?? 0],
+        ['Attendance rate', pct(attendance.attendance_rate), 'Attended / (Attended + Missed)'],
+        ['Missed rate', pct(attendance.missed_rate), 'Missed / (Attended + Missed)'],
+        ['Cancellation rate', pct(attendance.cancellation_rate), 'Cancelled / (Attended + Missed + Cancelled)']
+      ])}
+    </section>
+    <section class="card"><div class="card-header"><div><h2>Recurring schedules and demand</h2><p>Recurring requests by weekday, excluding cancelled requests.</p></div></div>
+      ${renderKeyValue([
+        ['Recurring requests', recurring.recurring_requests ?? 0], ['Withdrawn after schedule change', recurring.superseded_requests ?? 0],
+        ['Verified recurring schedules', recurring.verified_schedules ?? 0], ['Awaiting staff verification', recurring.unverified_patient_entries ?? 0]
+      ])}
+      <div style="margin-top:1rem">${renderTable({ columns: [
+        { label: 'Weekday', render: (r) => esc(r.weekday) }, { label: 'Recurring', render: (r) => esc(r.recurring) }, { label: 'One-off', render: (r) => esc(r.one_off) }
+      ], rows: recurring.by_weekday || [], emptyTitle: 'No requests in range', emptyMessage: 'Requests in the selected range appear here.' })}</div>
+    </section>
+    <section class="card"><div class="card-header"><div><h2>Machine utilization by time window</h2><p>Occupied slots / available slots, for active machines.</p></div></div>
+      ${renderTable({ columns: [
+        { label: 'Window start', render: (r) => esc(r.window_start) }, { label: 'Available slots', render: (r) => esc(r.available_slots) },
+        { label: 'Occupied slots', render: (r) => esc(r.occupied_slots) }, { label: 'Utilization', render: (r) => esc(`${r.rate}%`) }
+      ], rows: ins.machine_windows || [], emptyTitle: 'No slots in range', emptyMessage: 'Machine slots are generated for operating days.' })}
+    </section>
+  </div>`;
 }
 
 async function renderAuditLogs(container, api) {
