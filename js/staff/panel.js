@@ -116,7 +116,7 @@ async function openRecordSessionModal(appointment, api, reload) {
       ${inputField({ name: 'bp_post', label: 'Blood pressure (post)', required: false, placeholder: 'e.g. 118/78' })}
       ${inputField({ name: 'ultrafiltration', label: 'Ultrafiltration volume (L)', type: 'number', step: '0.01', min: '0', required: false })}
       ${selectField({ name: 'session_status', label: 'Session status', options: ['Completed', 'In Progress', 'Terminated Early'], value: 'Completed', required: true })}
-      ${selectField({ name: 'attendance_flag', label: 'Attendance outcome', options: ['Attended', 'No-Show', 'Scheduled'], value: 'Attended', required: true })}
+      ${selectField({ name: 'attendance_flag', label: 'Attendance outcome', options: ['Attended', { value: 'No-Show', label: 'Missed' }, 'Scheduled'], value: 'Attended', required: true })}
       ${textareaField({ name: 'treatment_notes', label: 'Treatment notes', required: false, rows: 3, className: 'span-2' })}
       ${textareaField({ name: 'patient_visible_notes', label: 'Patient-visible notes', required: false, rows: 3, className: 'span-2' })}
       ${checkboxField({ name: 'is_released', label: 'Release to patient now', checked: false, hint: 'Patients see released sessions only.' })}
@@ -190,7 +190,7 @@ async function openStaffAppointmentDetail(appointmentId, api, reload) {
             ['Submitted', formatDateTime(a.created_at)], ['Confirmed date', a.confirmed_date ? formatDate(a.confirmed_date, true) : 'Not yet confirmed'],
             ['Confirmed time', a.confirmed_start_time ? `${formatTime(a.confirmed_start_time)} – ${formatTime(a.confirmed_end_time)}` : 'Not yet confirmed'],
             ['Assigned machine', machine.machine_code || a.machine_snapshot?.machine_code || 'Staff assignment pending'],
-            ['Staff remarks', a.staff_remarks || 'None recorded'], ['Attendance outcome', a.attendance_flag || 'Scheduled'],
+            ['Staff remarks', a.staff_remarks || 'None recorded'], ['Attendance outcome', attendanceLabel(a.attendance_flag)],
             ['Recurrence group', a.recurrence_group_id ? shortId(a.recurrence_group_id) : '—']
           ])}
         </section>
@@ -229,7 +229,7 @@ async function openStaffAppointmentDetail(appointmentId, api, reload) {
         <section class="card">
           <div class="card-header"><div><h2>Attendance and dialysis session</h2><p>Attendance outcomes are explicit staff records; no assumption is made from stale status.</p></div></div>
           <form id="attendance-form" novalidate><div class="form-grid">
-            ${selectField({ name: 'attendance_flag', label: 'Attendance outcome', options: ['Scheduled', 'Attended', 'No-Show'], value: a.attendance_flag || 'Scheduled', required: true })}
+            ${selectField({ name: 'attendance_flag', label: 'Attendance outcome', options: ['Scheduled', 'Attended', { value: 'No-Show', label: 'Missed' }, { value: 'Cancelled', label: 'Cancelled' }], value: a.attendance_flag || 'Scheduled', required: true })}
             ${textareaField({ name: 'remarks', label: 'Remarks', required: false, rows: 2 })}
           </div><div class="form-actions"><button type="button" class="btn btn-secondary" data-record-attendance>Record attendance</button><button type="button" class="btn btn-primary" data-record-session>Record dialysis session</button></div></form>
         </section>
@@ -449,17 +449,23 @@ async function renderAppointmentManagement(container, api) {
     return map;
   }
 
+  function attendanceLabel(flag) {
+    if (!flag) return 'Scheduled';
+    return flag === 'No-Show' ? 'Missed' : flag;
+  }
+
   function recurringForm() {
     const days = configOperatingDays(ops.config);
     const slots = configTimeSlots(ops.config);
     return `<section class="card">
-      <div class="card-header"><div><h2>Recurring appointment suggestions</h2><p>Uses PATIENT_MEDICAL_PROFILES recurring_days and preferred_time. Staff review only; generated records are Pending appointments.</p></div></div>
+      <div class="card-header"><div><h2>Recurring appointment suggestions</h2><p>Staff enter and verify the recurring days and time with the patient. Patient-entered values are not used. Requests are generated from today up to 4 weeks ahead and stay Pending until confirmed.</p></div></div>
       <form id="recurring-form" novalidate><div class="form-grid">
         <div class="form-field span-2"><label>Patient <span class="required" title="Required">*</span></label><div id="recurring-patient-select"></div><small class="field-error" aria-live="polite"></small></div>
         <div class="form-field span-2"><label>Recurring days <span class="required" title="Required">*</span></label><div class="checkbox-grid">${days.map((d) => `<label><input type="checkbox" name="recurring_days" value="${esc(WEEKDAY_NAMES[d])}" /> <span>${esc(WEEKDAY_NAMES[d])}</span></label>`).join('')}</div><small class="field-error" aria-live="polite"></small></div>
         ${selectField({ name: 'preferred_time', label: 'Preferred time', options: slots.map((s) => ({ value: s.id, label: s.display || s.label || s.id })), required: true })}
         ${inputField({ name: 'start_date', label: 'Start date', type: 'date', value: manilaTodayISO(), required: true, min: manilaTodayISO() })}
-        ${inputField({ name: 'end_date', label: 'End date', type: 'date', value: addDays(manilaTodayISO(), 30), required: true })}
+        ${inputField({ name: 'end_date', label: 'End date (up to 4 weeks ahead)', type: 'date', value: addDays(manilaTodayISO(), 28), max: addDays(manilaTodayISO(), 28), required: true })}
+        <div class="form-field span-2"><label class="checkbox-field"><input type="checkbox" name="schedule_verified" /><span>I verified this recurring schedule with the patient. Changing the days or time withdraws unconfirmed requests from the previous schedule and is recorded in the schedule history.</span></label><small class="field-error" aria-live="polite"></small></div>
       </div><div class="form-actions"><button type="button" class="btn btn-primary" data-generate-recurring>Generate suggestions</button></div></form>
     </section>`;
   }
@@ -536,6 +542,10 @@ async function renderAppointmentManagement(container, api) {
       const data = formData(form);
       const days = data.recurring_days === undefined ? [] : Array.isArray(data.recurring_days) ? data.recurring_days : [data.recurring_days];
       if (!days.length) { toast('Select at least one recurring day.', 'error'); return; }
+      if (!data.schedule_verified) { toast('Confirm that you verified the schedule with the patient.', 'error'); return; }
+      const horizon = addDays(manilaTodayISO(), 28);
+      if (!data.start_date || !data.end_date || data.end_date < data.start_date) { toast('Select a valid start and end date.', 'error'); return; }
+      if (data.end_date > horizon) { toast('Recurring requests can be generated at most 4 weeks ahead.', 'error'); return; }
       await withButton(event.currentTarget, async () => {
         const result = await rpc('generate_recurring_appointments', {
           p_patient_id: patientId,
@@ -546,7 +556,8 @@ async function renderAppointmentManagement(container, api) {
         });
         const generated = Array.isArray(result.generated) ? result.generated.length : 0;
         const skipped = Array.isArray(result.skipped) ? result.skipped.length : 0;
-        toast(`Generated ${generated} Pending recurring request(s); skipped ${skipped}.`, 'success');
+        const superseded = Number(result.superseded || 0);
+        toast(`Generated ${generated} Pending recurring request(s); skipped ${skipped}${result.schedule_changed ? `; schedule changed and ${superseded} unconfirmed request(s) withdrawn` : ''}.`, 'success');
         ops = await loadOpsData();
         render();
       }, { label: 'Generating…' });

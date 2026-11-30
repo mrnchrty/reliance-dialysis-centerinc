@@ -70,6 +70,8 @@ CREATE TABLE IF NOT EXISTS public.patient_medical_profiles (
   change_history jsonb NOT NULL DEFAULT '[]'::jsonb,
   profile_updated_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
   profile_completed_at timestamptz,
+  schedule_verified_by uuid REFERENCES public.staff(staff_id) ON DELETE SET NULL,
+  schedule_verified_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );

@@ -156,7 +156,7 @@ ALTER TABLE public.machine_slots ADD CONSTRAINT excl_machine_slot_no_overlap
 ALTER TABLE public.appointments DROP CONSTRAINT IF EXISTS appointments_appointment_status_check;
 ALTER TABLE public.appointments ADD CONSTRAINT appointments_appointment_status_check CHECK (appointment_status IN ('Pending','Under Review','Confirmed','Rejected'));
 ALTER TABLE public.appointments DROP CONSTRAINT IF EXISTS appointments_attendance_flag_check;
-ALTER TABLE public.appointments ADD CONSTRAINT appointments_attendance_flag_check CHECK (attendance_flag IN ('Scheduled','Attended','No-Show'));
+ALTER TABLE public.appointments ADD CONSTRAINT appointments_attendance_flag_check CHECK (attendance_flag IN ('Scheduled','Attended','No-Show','Cancelled'));
 ALTER TABLE public.appointments DROP CONSTRAINT IF EXISTS appointments_request_type_check;
 ALTER TABLE public.appointments ADD CONSTRAINT appointments_request_type_check CHECK (request_type IN ('New','Reschedule'));
 
