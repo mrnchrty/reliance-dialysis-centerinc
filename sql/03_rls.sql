@@ -63,7 +63,7 @@ BEGIN
               THEN jsonb_build_object('panel','staff','section','appointment-management','appointment_id',p_appointment_id)
               ELSE COALESCE(p_destination,'{}'::jsonb) END,
          'Open appointment'
-  FROM public.staff s WHERE s.account_status = 'Active';
+  FROM public.staff s WHERE s.account_status = 'Active' AND s.role = 'staff';
 END $$;
 
 CREATE OR REPLACE FUNCTION public.write_notification(
