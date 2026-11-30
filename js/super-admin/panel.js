@@ -21,7 +21,6 @@ const SIDEBAR = [
   { id: 'user-management', label: 'User Management', icon: '◉' },
   { id: 'staff-management-and-roles', label: 'Staff Management and Roles', icon: '♟' },
   { id: 'system-configuration', label: 'System Configuration', icon: '⚙' },
-  { id: 'machine-and-schedule-configuration', label: 'Machine and Schedule Configuration', icon: '▤' },
   { id: 'analytics-and-reports', label: 'Analytics and Reports', icon: '▥' },
   { id: 'audit-logs', label: 'Audit Logs', icon: '▧' }
 ];
@@ -764,7 +763,6 @@ async function init() {
       'user-management': { render: renderUserManagement },
       'staff-management-and-roles': { render: renderStaffManagement },
       'system-configuration': { render: renderSystemConfiguration },
-      'machine-and-schedule-configuration': { render: renderMachineScheduleConfiguration },
       'analytics-and-reports': { render: renderAnalytics },
       'audit-logs': { render: renderAuditLogs }
     }
