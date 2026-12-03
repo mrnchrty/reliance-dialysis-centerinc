@@ -56,6 +56,9 @@ Never put the service-role key in Vercel frontend environment variables or in br
 
 1. Import the GitHub repository into Vercel.
 2. Framework preset: **Other** / static. No build command is required.
+   The Vercel output directory is the repository root (`.`) because the
+   shared CSS and JavaScript files are outside `public/`. The root
+   `index.html` redirects visitors to `/public`.
 3. Add environment variables:
 
    - `SUPABASE_URL`

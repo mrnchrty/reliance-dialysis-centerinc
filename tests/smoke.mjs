@@ -28,6 +28,7 @@ function walk(dir, out = []) {
 }
 
 const requiredFiles = [
+  'index.html',
   'public/index.html', 'public/auth.html', 'patient/index.html', 'staff/index.html', 'super-admin/index.html',
   'css/base.css', 'css/landing.css', 'css/panel.css', 'css/auth.css',
   'assets/images/reliance-logo.png', 'assets/images/reliance-mark.png', 'assets/logos/reliance-mark.svg', 'assets/fonts/fonts.css',
@@ -42,6 +43,9 @@ const requiredFiles = [
   'supabase/functions/admin-accounts/index.ts'
 ];
 for (const file of requiredFiles) assert(existsSync(path.join(root, file)), `Missing required file: ${file}`);
+
+const vercelConfig = JSON.parse(read('vercel.json'));
+assert(vercelConfig.outputDirectory === '.', 'Vercel output directory must include root-level static assets');
 
 const frontendFiles = [
   ...walk('public').filter((f) => /\.(html|js|css)$/.test(f)),
