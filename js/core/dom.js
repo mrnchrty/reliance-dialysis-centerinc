@@ -67,6 +67,10 @@ const dateTimeFormatter = new Intl.DateTimeFormat('en-US', {
 const timeFormatter = new Intl.DateTimeFormat('en-US', {
   timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit', hour12: true
 });
+// Bare clock times (e.g. 14:00 stored as a time) are not instants: format them as written, without a time zone shift.
+const clockTimeFormatter = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'UTC', hour: 'numeric', minute: '2-digit', hour12: true
+});
 
 export function manilaTodayISO() {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -125,7 +129,7 @@ export function formatTime(value) {
   if (/^\d{2}:\d{2}(:\d{2})?$/.test(String(value))) {
     const [h, m] = String(value).split(':').map(Number);
     const d = new Date(Date.UTC(2026, 0, 1, h, m));
-    return timeFormatter.format(d).replace('UTC', '').trim();
+    return clockTimeFormatter.format(d);
   }
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? '—' : timeFormatter.format(date);
@@ -343,4 +347,18 @@ export function formData(form) {
 export function csvEscape(value) {
   const text = value === null || value === undefined ? '' : String(value);
   return /[",\n\r]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+}
+
+// Search boxes re-render their section on every keystroke. Keep the focused box and its caret across the re-render.
+export function keepSearchFocus(root, rerender) {
+  const active = document.activeElement;
+  const id = active && root.contains(active) && active.id ? active.id : null;
+  const start = id ? active.selectionStart : null;
+  const end = id ? active.selectionEnd : null;
+  rerender();
+  if (!id) return;
+  const next = root.querySelector(`#${CSS.escape(id)}`);
+  if (!next) return;
+  next.focus();
+  try { next.setSelectionRange(start, end); } catch { /* input types without selection support */ }
 }

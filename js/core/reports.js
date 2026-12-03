@@ -34,9 +34,7 @@ export function appointmentReportHtml(detail, { preparedBy = '', purpose = 'Appo
     ])}
     <h2>Medical profile</h2>
     ${renderKeyValue([
-      ['Diagnosis', m.diagnosis], ['Blood type', m.blood_type], ['Allergies', m.allergies],
-      ['Existing conditions', m.existing_medical_conditions], ['Current medications', m.current_medications],
-      ['Attending nephrologist', m.attending_nephrologist], ['Prescribed frequency', m.prescribed_dialysis_frequency],
+      ['Diagnosis', m.diagnosis], ['Blood type', m.blood_type],
       ['Baseline weight (kg)', m.weight], ['Preferred time', m.preferred_time ? slotDisplay(config, m.preferred_time) : null]
     ])}
     <h2>Submitted documents</h2>
@@ -138,5 +136,46 @@ export function printAuditReport(rows, { filters = {}, preparedBy = '' } = {}) {
         { label: 'Severity', render: (r) => badge(r.severity) }
       ], rows
     })}<p class="muted">Audit logs are append-only under database policies and cannot be modified by ordinary users.</p>`
+  });
+}
+
+export function patientRecordReportHtml(record, { config = {} } = {}) {
+  const p = record?.patient || {};
+  const m = record?.medical_profile || {};
+  const docs = (record?.documents || []).filter((d) => d.is_current !== false);
+  const days = Array.isArray(m.recurring_days) && m.recurring_days.length ? m.recurring_days.join(', ') : 'Not set';
+  return `<h2>Patient information</h2>
+    ${renderKeyValue([
+      ['Patient ID', shortId(p.patient_id)], ['Full name', p.full_name], ['Email', p.email],
+      ['Date of birth', formatDate(p.date_of_birth)], ['Sex', p.sex_other || p.sex],
+      ['Contact number', p.contact_number], ['Address', p.address]
+    ])}
+    <h2>Medical basics</h2>
+    ${renderKeyValue([
+      ['Blood type', m.blood_type], ['Height (cm)', m.height], ['Baseline weight (kg)', m.weight], ['Kidney condition', m.diagnosis]
+    ])}
+    <h2>Schedule</h2>
+    ${renderKeyValue([
+      ['Recurring days', days], ['Preferred shift', m.preferred_time ? slotDisplay(config, m.preferred_time) : 'Not set']
+    ])}
+    <h2>Documents</h2>
+    ${docs.length ? renderTable({
+      columns: [
+        { label: 'Category', render: (d) => esc(prettyDocumentType(d.document_type)) },
+        { label: 'Filename', render: (d) => esc(d.file_name) },
+        { label: 'Verification', render: (d) => badge(d.verification_status) },
+        { label: 'Uploaded', render: (d) => esc(formatDateTime(d.uploaded_at)) }
+      ], rows: docs
+    }) : '<p class="muted">No current documents on file.</p>'}
+    <p class="muted">Authorized staff copy. Document verification records staff review only.</p>`;
+}
+
+export function printPatientRecordReport(record, options = {}) {
+  const p = record?.patient || {};
+  printReport({
+    title: `Patient record ${shortId(p.patient_id)}`,
+    subtitle: `${p.full_name || ''} — Reliance Dialysis Center Inc., Mabini, Batangas`,
+    preparedBy: options.preparedBy,
+    content: patientRecordReportHtml(record, options)
   });
 }

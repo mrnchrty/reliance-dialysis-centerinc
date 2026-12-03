@@ -6,10 +6,10 @@ CREATE OR REPLACE FUNCTION public.admin_set_account_status(
 AS $$
 DECLARE v_email text; v_actor jsonb := public.current_actor(); v_role text;
 BEGIN
-  IF NOT public.is_super_admin() THEN RAISE EXCEPTION 'Unauthorized: active Super Administrator required.'; END IF;
+  IF NOT public.is_super_admin() THEN RAISE EXCEPTION 'Unauthorized: active Administrator required.'; END IF;
   IF p_status NOT IN ('Active','Inactive') THEN RAISE EXCEPTION 'Status must be Active or Inactive.'; END IF;
   IF p_target_user_id = auth.uid() AND p_status = 'Inactive' THEN
-    RAISE EXCEPTION 'You cannot deactivate your own active Super Administrator account.';
+    RAISE EXCEPTION 'You cannot deactivate your own active Administrator account.';
   END IF;
   SELECT email INTO v_email FROM auth.users WHERE id = p_target_user_id;
   IF v_email IS NULL THEN RAISE EXCEPTION 'User account not found.'; END IF;
@@ -45,9 +45,9 @@ CREATE OR REPLACE FUNCTION public.admin_assign_user_role(
 AS $$
 DECLARE v_email text; v_name text; v_contact text; v_actor jsonb := public.current_actor();
 BEGIN
-  IF NOT public.is_super_admin() THEN RAISE EXCEPTION 'Unauthorized: active Super Administrator required.'; END IF;
+  IF NOT public.is_super_admin() THEN RAISE EXCEPTION 'Unauthorized: active Administrator required.'; END IF;
   IF p_target_user_id = auth.uid() AND p_new_role <> 'super_admin' THEN
-    RAISE EXCEPTION 'You cannot demote your own active Super Administrator account.';
+    RAISE EXCEPTION 'You cannot demote your own active Administrator account.';
   END IF;
   IF p_new_role NOT IN ('patient','staff','super_admin') THEN RAISE EXCEPTION 'Invalid authorized role.'; END IF;
   SELECT email, COALESCE(raw_user_meta_data ->> 'full_name', split_part(email,'@',1)) INTO v_email, v_name
@@ -110,7 +110,7 @@ DECLARE
   v_gran text; v_result jsonb; v_total_slots int; v_occupied_slots int;
   v_attended int; v_no_show int;
 BEGIN
-  IF NOT public.is_super_admin() THEN RAISE EXCEPTION 'Unauthorized: active Super Administrator required.'; END IF;
+  IF NOT public.is_super_admin() THEN RAISE EXCEPTION 'Unauthorized: active Administrator required.'; END IF;
   IF p_start_date IS NULL OR p_end_date IS NULL OR p_end_date < p_start_date OR p_end_date - p_start_date > 366 THEN
     RAISE EXCEPTION 'Select a valid date range of up to 366 days.';
   END IF;
@@ -225,7 +225,7 @@ RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'publi
 AS $$
 DECLARE v_result jsonb;
 BEGIN
-  IF NOT public.is_super_admin() THEN RAISE EXCEPTION 'Unauthorized: active Super Administrator required.'; END IF;
+  IF NOT public.is_super_admin() THEN RAISE EXCEPTION 'Unauthorized: active Administrator required.'; END IF;
   SELECT jsonb_build_object(
     'total_patients', (SELECT count(*)::int FROM public.patients),
     'active_staff', (SELECT count(*)::int FROM public.staff WHERE account_status='Active'),
@@ -237,6 +237,9 @@ BEGIN
     'completed_sessions', (SELECT count(*)::int FROM public.dialysis_sessions WHERE session_status='Completed'),
     'available_machines', (SELECT count(*)::int FROM public.dialysis_machines WHERE is_active=true AND machine_status IN ('Available','Occupied')),
     'total_machines', (SELECT count(*)::int FROM public.dialysis_machines WHERE is_active=true),
+    'registered_accounts', (SELECT count(*)::int FROM public.patients) + (SELECT count(*)::int FROM public.staff),
+    'completed_appointments', (SELECT count(DISTINCT appointment_id)::int FROM public.dialysis_sessions WHERE session_status='Completed' AND appointment_id IS NOT NULL),
+    'missed_appointments', (SELECT count(*)::int FROM public.appointments WHERE attendance_flag='No-Show'),
     'analytics', public.get_analytics_bundle((public.app_today() - interval '29 days')::date, public.app_today(), 'daily'),
     'recent_activities', COALESCE((
       SELECT jsonb_agg(jsonb_build_object('audit_id',audit_id,'activity',activity,'module',affected_module,

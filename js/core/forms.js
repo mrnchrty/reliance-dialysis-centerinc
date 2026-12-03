@@ -1,6 +1,7 @@
 // Profile field definitions, "Other" handling and DB-backed profile saves.
 import { $, $$, esc, selectField, inputField, textareaField, formData, SELECT_PLACEHOLDER, manilaTodayISO } from './dom.js';
 import { getSupabase, mutate } from './supabase.js';
+import { BARANGAYS } from './barangays.js';
 
 export const WEEKDAY_NAMES = {
   1: 'Monday', 2: 'Tuesday', 3: 'Wednesday', 4: 'Thursday', 5: 'Friday', 6: 'Saturday', 7: 'Sunday'
@@ -14,18 +15,45 @@ export const MUNICIPALITIES = [
 ];
 
 export const MATCHED_MUNICIPALITY_SOURCE = 'Matched from address - staff to confirm';
+export const OUTSIDE_BATANGAS = 'Outside Batangas';
+export const SEX_OPTIONS = ['Female', 'Male'];
 
 export const PERSONAL_LABELS = {
   full_name: 'Full name', sex: 'Gender', date_of_birth: 'Birthdate',
-  contact_number: 'Contact number', address: 'Home address', municipality: 'Municipality'
+  contact_number: 'Contact number', municipality: 'Municipality', barangay: 'Barangay'
 };
 
+// The stored address is built from the municipality and barangay dropdowns, so older
+// screens and reports that read the address keep working.
+export function composeAddress({ barangay = '', municipality = '' } = {}) {
+  if (!municipality) return '';
+  if (municipality === OUTSIDE_BATANGAS) return OUTSIDE_BATANGAS;
+  return barangay ? `${barangay}, ${municipality}, Batangas` : '';
+}
+
+// Medical information required before booking. Other medical fields are no longer collected on the form.
 export const MEDICAL_LABELS = {
-  height: 'Height', weight: 'Baseline weight (general profile)', blood_type: 'Blood type',
-  diagnosis: 'Medical diagnosis', allergies: 'Allergies', existing_medical_conditions: 'Existing medical conditions',
-  previous_surgeries: 'Previous surgeries', current_medications: 'Current medications',
-  attending_nephrologist: 'Attending nephrologist', prescribed_dialysis_frequency: 'Prescribed dialysis frequency'
+  height: 'Height', weight: 'Weight', blood_type: 'Blood type', diagnosis: 'Kidney condition'
 };
+
+// Kidney condition options (stored as the label text in patient_medical_profiles.diagnosis).
+// A saved value that is not in this list is still shown and kept, so older entries are not lost.
+export const KIDNEY_CONDITION_OPTIONS = [
+  'Chronic kidney disease, stage 1',
+  'Chronic kidney disease, stage 2',
+  'Chronic kidney disease, stage 3',
+  'Chronic kidney disease, stage 4',
+  'Chronic kidney disease, stage 5 (end-stage kidney disease)',
+  'Acute kidney injury',
+  'Others'
+];
+
+// Blood type options. "I don't know" is stored as 'Unknown' so patients are not blocked.
+export const BLOOD_TYPE_OPTIONS = [
+  { value: 'A+', label: 'A+' }, { value: 'A-', label: 'A-' }, { value: 'B+', label: 'B+' }, { value: 'B-', label: 'B-' },
+  { value: 'AB+', label: 'AB+' }, { value: 'AB-', label: 'AB-' }, { value: 'O+', label: 'O+' }, { value: 'O-', label: 'O-' },
+  { value: 'Unknown', label: "I don't know" }
+];
 
 export function configTimeSlots(config) {
   return Array.isArray(config?.time_slots) ? config.time_slots : [];
@@ -77,6 +105,7 @@ export function bindOtherFields(root) {
     sync();
   }
   bindAgeField(root);
+  bindBarangayField(root);
 }
 
 // Whole years between a birthdate (YYYY-MM-DD) and today in Manila. Returns '' when unknown or in the future.
@@ -98,18 +127,65 @@ function personalDetailFields(patient = {}) {
   return `${inputField({ name: 'full_name', label: 'Full name', value: patient.full_name || '', required: true, placeholder: 'As written on your identification', autocomplete: 'name', className: 'span-2' })}
     <div class="form-field">
       <label for="field-sex">Gender <span class="required" title="Required">*</span></label>
-      <select id="field-sex" name="sex" required data-other-trigger="sex_other" data-other-value="Other">
+      <select id="field-sex" name="sex" required>
         <option value="" disabled${!sex ? ' selected' : ''}>${SELECT_PLACEHOLDER}</option>
-        ${['Female', 'Male', 'Prefer not to say', 'Other'].map((v) => `<option value="${esc(v)}"${sex === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}
+        ${SEX_OPTIONS.map((v) => `<option value="${esc(v)}"${sex === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}
       </select><small class="field-error" aria-live="polite"></small>
     </div>
-    ${otherTextField({ name: 'sex_other', label: 'Specify gender', value: patient.sex_other || '' })}
-    ${inputField({ name: 'age', label: 'Age', value: ageFromBirthdate(patient.date_of_birth), attrs: 'readonly', hint: 'Calculated from your birthdate.' })}
     ${inputField({ name: 'date_of_birth', label: 'Birthdate', type: 'date', value: patient.date_of_birth || '', required: true, max: manilaTodayISO() })}
-    ${inputField({ name: 'contact_number', label: 'Contact number', value: patient.contact_number || '', required: true, placeholder: 'Phone or mobile number', autocomplete: 'tel' })}
-    ${textareaField({ name: 'address', label: 'Home address', value: patient.address || '', required: true, placeholder: 'House / street, barangay, city, province', rows: 2, className: 'span-2' })}
-    ${selectField({ name: 'municipality', label: 'Municipality', options: MUNICIPALITIES, value: patient.municipality || '', required: true,
-      hint: patient.municipality_source === MATCHED_MUNICIPALITY_SOURCE ? 'Matched from your address. Please confirm it is correct.' : 'Municipality of residence in Batangas, or Outside Batangas.' })}`;
+    <div class="form-field">
+      <label for="field-age">Age</label>
+      <input id="field-age" name="age" type="text" value="${esc(ageFromBirthdate(patient.date_of_birth))}" readonly />
+      <small class="field-hint">Calculated from your birthdate.</small>
+    </div>
+    ${inputField({ name: 'contact_number', label: 'Contact number', value: patient.contact_number || '', required: true, placeholder: 'Phone or mobile number', autocomplete: 'tel', className: 'span-2' })}
+    <fieldset class="span-2 address-group" style="border:0;padding:0;margin:0;min-width:0">
+      <legend style="font-weight:500;color:var(--ink);font-size:.84rem;margin-bottom:.38rem;padding:0">Address <span class="required" title="Required">*</span></legend>
+      <div class="form-grid" style="margin:0">
+        ${selectField({ name: 'municipality', label: 'Municipality', options: MUNICIPALITIES, value: patient.municipality || '', required: true,
+          hint: patient.municipality_source === MATCHED_MUNICIPALITY_SOURCE ? 'Matched from your address. Please confirm it is correct.' : 'Municipality of residence in Batangas, or Outside Batangas.' })}
+        ${barangayField(patient)}
+      </div>
+    </fieldset>`;
+}
+
+// Barangay dropdown. Its options follow the municipality chosen above it (see bindBarangayField).
+// Hidden for Outside Batangas, which has no barangay list.
+function barangayField(patient = {}) {
+  const municipality = patient.municipality || '';
+  const list = BARANGAYS[municipality] || [];
+  const hidden = municipality === OUTSIDE_BATANGAS || !municipality;
+  const options = list.map((b) => `<option value="${esc(b)}"${patient.barangay === b ? ' selected' : ''}>${esc(b)}</option>`).join('');
+  return `<div class="form-field" data-barangay-field${hidden ? ' hidden' : ''}>
+    <label for="field-barangay">Barangay <span class="required" title="Required">*</span></label>
+    <select id="field-barangay" name="barangay" ${hidden ? '' : 'required'}>
+      <option value="" disabled${!patient.barangay ? ' selected' : ''}>${esc(municipality ? SELECT_PLACEHOLDER : 'Choose a municipality first')}</option>${options}
+    </select>
+    <small class="field-hint">Barangay of residence.</small>
+    <small class="field-error" aria-live="polite"></small>
+  </div>`;
+}
+
+// Keeps the Barangay list in step with the municipality, and hides it for Outside Batangas.
+export function bindBarangayField(root) {
+  const municipality = root.querySelector('[name="municipality"]');
+  const wrapper = root.querySelector('[data-barangay-field]');
+  const select = wrapper?.querySelector('select[name="barangay"]');
+  if (!municipality || !wrapper || !select) return;
+  const sync = (keep = '') => {
+    const name = municipality.value;
+    const hidden = !name || name === OUTSIDE_BATANGAS;
+    const list = BARANGAYS[name] || [];
+    select.innerHTML = `<option value="" disabled${!keep ? ' selected' : ''}>${esc(name ? SELECT_PLACEHOLDER : 'Choose a municipality first')}</option>`
+      + list.map((b) => `<option value="${esc(b)}"${keep === b ? ' selected' : ''}>${esc(b)}</option>`).join('');
+    select.value = list.includes(keep) ? keep : '';
+    select.required = !hidden;
+    select.disabled = !name;
+    wrapper.hidden = hidden;
+    if (hidden) select.classList.remove('invalid');
+  };
+  municipality.addEventListener('change', () => sync(''));
+  sync(select.value);
 }
 
 // Sign-up step 1: personal details only.
@@ -135,74 +211,40 @@ export function bindAgeField(root) {
 }
 
 export function medicalProfileFields(profile = {}, config = {}) {
-  const slots = configTimeSlots(config);
-  const days = configOperatingDays(config);
-  const selectedDays = Array.isArray(profile.recurring_days) ? profile.recurring_days : [];
   const blood = profile.blood_type || '';
-  const knownBlood = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'Unknown'];
-  const bloodIsOther = blood && !knownBlood.includes(blood) && blood !== 'Other';
-  const frequency = profile.prescribed_dialysis_frequency || '';
-  const frequencyOptions = ['Once weekly', 'Twice weekly', 'Three times weekly', 'Four times weekly', 'As prescribed by nephrologist', 'Other'];
-  const frequencyIsOther = frequency && !frequencyOptions.includes(frequency);
-  const preferred = profile.preferred_time || '';
-  const preferredIsOther = preferred && !slots.some((s) => s.id === preferred);
+  // A saved value that is not in the list was typed as "Others: ..." earlier; show it as Others with the text filled in.
+  const savedKidney = profile.diagnosis || '';
+  const kidneyIsOther = savedKidney && !KIDNEY_CONDITION_OPTIONS.includes(savedKidney);
+  const kidney = kidneyIsOther ? 'Others' : savedKidney;
+  const kidneyOtherText = kidneyIsOther ? savedKidney : '';
   return `<div class="form-grid">
     ${inputField({ name: 'height', label: 'Height (cm)', type: 'number', min: '1', max: '300', step: '0.01', value: profile.height ?? '', required: true, placeholder: 'e.g. 160' })}
-    ${inputField({ name: 'weight', label: 'Baseline weight (kg)', type: 'number', min: '1', max: '500', step: '0.01', value: profile.weight ?? '', required: true, placeholder: 'General profile weight only', hint: 'This is separate from pre- and post-dialysis session weights.' })}
+    ${inputField({ name: 'weight', label: 'Weight (kg)', type: 'number', min: '1', max: '500', step: '0.01', value: profile.weight ?? '', required: true, placeholder: 'e.g. 55' })}
     <div class="form-field">
       <label for="field-blood_type">Blood type <span class="required" title="Required">*</span></label>
-      <select id="field-blood_type" name="blood_type" required data-other-trigger="blood_type_custom" data-other-value="Other">
-        <option value="" disabled${!blood ? ' selected' : ''}>${SELECT_PLACEHOLDER}</option>
-        ${knownBlood.map((v) => `<option value="${esc(v)}"${blood === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}
-        <option value="Other"${bloodIsOther || blood === 'Other' ? ' selected' : ''}>Other</option>
+      <select id="field-blood_type" name="blood_type" required>
+        <option value="" disabled hidden${!blood ? ' selected' : ''}></option>
+        ${BLOOD_TYPE_OPTIONS.map((o) => `<option value="${esc(o.value)}"${blood === o.value ? ' selected' : ''}>${esc(o.label)}</option>`).join('')}
       </select><small class="field-error" aria-live="polite"></small>
     </div>
-    ${otherTextField({ name: 'blood_type_custom', label: 'Specify blood type', value: bloodIsOther ? blood : '' })}
-    ${textareaField({ name: 'diagnosis', label: 'Medical diagnosis', value: profile.diagnosis || '', required: true, placeholder: 'Free text; enter the diagnosis as provided by your physician', rows: 3 })}
-    ${textareaField({ name: 'allergies', label: 'Allergies', value: profile.allergies || '', required: true, placeholder: 'Write “None”, “Unknown”, or the known allergies', rows: 2 })}
-    ${inputField({ name: 'allergy_other', label: 'Other allergy details', value: profile.allergy_other || '', required: false, placeholder: 'Add details if the list of known allergies is insufficient' })}
-    ${textareaField({ name: 'existing_medical_conditions', label: 'Existing medical conditions', value: profile.existing_medical_conditions || '', required: true, placeholder: 'Write “None”, “Unknown”, or list the conditions', rows: 2 })}
-    ${inputField({ name: 'condition_other', label: 'Other condition details', value: profile.condition_other || '', required: false, placeholder: 'Add details not covered above' })}
-    ${textareaField({ name: 'previous_surgeries', label: 'Previous surgeries', value: profile.previous_surgeries || '', required: true, placeholder: 'Write “None”, “Unknown”, or list previous surgeries', rows: 2 })}
-    ${inputField({ name: 'surgery_other', label: 'Other surgery details', value: profile.surgery_other || '', required: false, placeholder: 'Add details not covered above' })}
-    ${textareaField({ name: 'current_medications', label: 'Current medications', value: profile.current_medications || '', required: true, placeholder: 'Write “None”, “Unknown”, or list current medications', rows: 2 })}
-    ${inputField({ name: 'attending_nephrologist', label: 'Attending nephrologist', value: profile.attending_nephrologist || '', required: true, placeholder: 'Name of attending nephrologist' })}
-    <div class="form-field">
-      <label for="field-prescribed_dialysis_frequency">Prescribed dialysis frequency <span class="required" title="Required">*</span></label>
-      <select id="field-prescribed_dialysis_frequency" name="prescribed_dialysis_frequency" required data-other-trigger="frequency_other" data-other-value="Other">
-        <option value="" disabled${!frequency ? ' selected' : ''}>${SELECT_PLACEHOLDER}</option>
-        ${frequencyOptions.map((v) => `<option value="${esc(v)}"${frequency === v || (frequencyIsOther && v === 'Other') ? ' selected' : ''}>${esc(v)}</option>`).join('')}
-      </select><small class="field-error" aria-live="polite"></small>
-    </div>
-    ${otherTextField({ name: 'frequency_other', label: 'Specify prescribed frequency', value: frequencyIsOther ? frequency : (profile.frequency_other || ''), hint: 'Subject to center and nephrologist confirmation.' })}
-    ${inputField({ name: 'dialysis_start_date', label: 'Dialysis start date', type: 'date', value: profile.dialysis_start_date || '', required: false, max: manilaTodayISO() })}
-    ${inputField({ name: 'previous_dialysis_center', label: 'Previous dialysis center', value: profile.previous_dialysis_center || '', required: false, placeholder: 'Optional' })}
-  </div>
-  <div class="form-divider"><h3>Recurring appointment preferences</h3><p>Used by authorized staff only when preparing recurring appointment suggestions. Sunday remains closed.</p></div>
-  <div class="form-grid">
     <div class="form-field span-2">
-      <label>Recurring days <span class="optional">Optional</span></label>
-      <div class="checkbox-grid">${[1, 2, 3, 4, 5, 6].map((d) => `<label><input type="checkbox" name="recurring_days" value="${esc(WEEKDAY_NAMES[d])}" ${selectedDays.includes(WEEKDAY_NAMES[d]) ? 'checked' : ''} ${days.includes(d) ? '' : 'disabled'} /> <span>${esc(WEEKDAY_NAMES[d])}${days.includes(d) ? '' : ' (closed)'}</span></label>`).join('')}</div>
-      <small class="field-hint">Only configured operating days can be selected.</small>
-    </div>
-    <div class="form-field">
-      <label for="field-preferred_time">Preferred time <span class="optional">Optional</span></label>
-      <select id="field-preferred_time" name="preferred_time" data-other-trigger="preferred_time_other" data-other-value="Other">
-        <option value=""${!preferred ? ' selected' : ''}>${SELECT_PLACEHOLDER}</option>
-        ${slots.map((s) => `<option value="${esc(s.id)}"${preferred === s.id ? ' selected' : ''}>${esc(s.display || s.label || s.id)}</option>`).join('')}
-        <option value="Other"${preferredIsOther ? ' selected' : ''}>Other</option>
+      <label for="field-diagnosis">Kidney condition <span class="required" title="Required">*</span></label>
+      <select id="field-diagnosis" name="diagnosis" required data-other-trigger="diagnosis_other" data-other-value="Others">
+        <option value="" disabled hidden${!kidney ? ' selected' : ''}></option>
+        ${KIDNEY_CONDITION_OPTIONS.map((v) => `<option value="${esc(v)}"${kidney === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}
       </select><small class="field-error" aria-live="polite"></small>
     </div>
-    ${otherTextField({ name: 'preferred_time_other', label: 'Specify preferred time', value: preferredIsOther ? preferred : (profile.preferred_time_other || ''), hint: 'Other preferences require staff review and a configured schedule.' })}
+    <div class="span-2">${otherTextField({ name: 'diagnosis_other', label: 'Specify kidney condition', value: kidneyOtherText })}</div>
   </div>`;
 }
 
 export function missingPersonalFields(patient = {}) {
   const missing = [];
   for (const [key, label] of Object.entries(PERSONAL_LABELS)) {
+    if (key === 'barangay' && patient.municipality === OUTSIDE_BATANGAS) continue;
     if (!String(patient[key] ?? '').trim()) missing.push(label);
   }
-  if (patient.sex === 'Other' && !String(patient.sex_other || '').trim()) missing.push('Specify gender');
+  if (patient.sex && !SEX_OPTIONS.includes(patient.sex)) missing.push('Gender (Female or Male)');
   return missing;
 }
 
@@ -212,55 +254,40 @@ export function missingMedicalFields(profile = {}) {
     const value = profile[key];
     if (value === null || value === undefined || String(value).trim() === '') missing.push(label);
   }
-  if (profile.prescribed_dialysis_frequency === 'Other' && !String(profile.frequency_other || '').trim()) missing.push('Specify prescribed frequency');
-  if (profile.preferred_time === 'Other' && !String(profile.preferred_time_other || '').trim()) missing.push('Specify preferred time');
   return missing;
 }
 
 export function readPersonalForm(form) {
   const data = formData(form);
-  const sexOther = String(data.sex_other || '').trim();
+  const municipality = String(data.municipality || '').trim() || null;
+  const barangay = municipality === OUTSIDE_BATANGAS ? null : (String(data.barangay || '').trim() || null);
   const values = {
     full_name: String(data.full_name || '').trim(),
     date_of_birth: data.date_of_birth || null,
     sex: String(data.sex || '').trim(),
-    sex_other: data.sex === 'Other' ? sexOther : null,
-    address: String(data.address || '').trim(),
-    municipality: String(data.municipality || '').trim() || null,
+    sex_other: null,
+    barangay,
+    address: composeAddress({ barangay: barangay || '', municipality: municipality || '' }),
+    municipality,
     contact_number: String(data.contact_number || '').trim()
   };
   return values;
 }
 
+// Kidney condition: a dropdown choice, or the text typed under "Others".
+function kidneyValue(data) {
+  const choice = String(data.diagnosis || '').trim();
+  if (choice === 'Others') return String(data.diagnosis_other || '').trim() || null;
+  return choice || null;
+}
+
 export function readMedicalForm(form) {
   const data = formData(form);
-  let bloodType = String(data.blood_type || '').trim();
-  if (bloodType === 'Other') bloodType = String(data.blood_type_custom || '').trim();
-  let frequency = String(data.prescribed_dialysis_frequency || '').trim();
-  if (frequency === 'Other') frequency = String(data.frequency_other || '').trim();
-  let preferredTime = String(data.preferred_time || '').trim();
-  if (preferredTime === 'Other') preferredTime = String(data.preferred_time_other || '').trim();
-  const recurring = data.recurring_days === undefined ? [] : (Array.isArray(data.recurring_days) ? data.recurring_days : [data.recurring_days]);
   return {
-    height: data.height === '' ? null : Number(data.height),
-    weight: data.weight === '' ? null : Number(data.weight),
-    blood_type: bloodType || null,
-    allergies: String(data.allergies || '').trim() || null,
-    allergy_other: String(data.allergy_other || '').trim() || null,
-    diagnosis: String(data.diagnosis || '').trim() || null,
-    existing_medical_conditions: String(data.existing_medical_conditions || '').trim() || null,
-    condition_other: String(data.condition_other || '').trim() || null,
-    previous_surgeries: String(data.previous_surgeries || '').trim() || null,
-    surgery_other: String(data.surgery_other || '').trim() || null,
-    current_medications: String(data.current_medications || '').trim() || null,
-    attending_nephrologist: String(data.attending_nephrologist || '').trim() || null,
-    prescribed_dialysis_frequency: frequency || null,
-    frequency_other: frequency === 'Other' ? String(data.frequency_other || '').trim() || null : null,
-    dialysis_start_date: data.dialysis_start_date || null,
-    previous_dialysis_center: String(data.previous_dialysis_center || '').trim() || null,
-    recurring_days: recurring.map(String),
-    preferred_time: preferredTime || null,
-    preferred_time_other: preferredTime === 'Other' ? String(data.preferred_time_other || '').trim() || null : null
+    height: data.height === '' || data.height === undefined ? null : Number(data.height),
+    weight: data.weight === '' || data.weight === undefined ? null : Number(data.weight),
+    blood_type: String(data.blood_type || '').trim() || null,
+    diagnosis: kidneyValue(data)
   };
 }
 

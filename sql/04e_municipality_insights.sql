@@ -268,7 +268,7 @@ CREATE OR REPLACE FUNCTION public.get_analytics_insights(p_start_date date, p_en
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'public'
 AS $$
 BEGIN
-  IF NOT public.is_super_admin() THEN RAISE EXCEPTION 'Unauthorized: active Super Administrator required.'; END IF;
+  IF NOT public.is_super_admin() THEN RAISE EXCEPTION 'Unauthorized: active Administrator required.'; END IF;
   IF p_start_date IS NULL OR p_end_date IS NULL OR p_end_date < p_start_date OR p_end_date - p_start_date > 366 THEN
     RAISE EXCEPTION 'Select a valid date range of up to 366 days.';
   END IF;

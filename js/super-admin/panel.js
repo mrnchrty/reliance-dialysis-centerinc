@@ -1,9 +1,9 @@
-// Super Administrator Panel — users, staff roles, system/machine configuration, analytics and audit logs.
+// Administrator Panel — users, staff roles, system/machine configuration, analytics and audit logs.
 // Sensitive account operations use the secure admin-accounts Edge Function or protected RPCs.
 import {
   $, $$, esc, formatDate, formatDateTime, shortId, badge,
   manilaTodayISO, addDays, parseISODate, selectField, inputField, textareaField,
-  checkboxField, formData
+  checkboxField, formData, keepSearchFocus
 } from '../core/dom.js';
 import { getSupabase, rpc, invokeAdminAccounts } from '../core/supabase.js';
 import { guardRole } from '../core/auth.js';
@@ -12,7 +12,7 @@ import { slotDisplay, prettyDocumentType, configTimeSlots, WEEKDAY_NAMES } from 
 import { lineChart, barChart, horizontalBars, donutChart, chartCard } from '../core/charts.js';
 import {
   toast, openModal, confirmDialog, renderTable, renderKeyValue, rawHtml,
-  renderSectionHeader, renderStatCard, validateForm, setFormMessage, withButton, showLoading, downloadCSV
+  renderSectionHeader, renderStatCard, validateForm, setFormMessage, withButton, showLoading
 } from '../core/ui.js';
 import { printAnalyticsReport, downloadAnalyticsCSV, downloadAuditCSV, printAuditReport } from '../core/reports.js';
 
@@ -40,7 +40,7 @@ async function selectOrThrow(builder) {
 }
 
 function roleLabel(role) {
-  return role === 'super_admin' ? 'Super Administrator' : role === 'staff' ? 'Staff' : 'Patient';
+  return role === 'super_admin' ? 'Administrator' : role === 'staff' ? 'Staff' : 'Patient';
 }
 
 async function loadUsers() {
@@ -72,7 +72,7 @@ async function openCreateStaffModal(api, reload) {
       ${inputField({ name: 'password', label: 'Temporary password', type: 'password', required: true, autocomplete: 'new-password', hint: 'At least 8 characters. Share securely and ask the staff member to change it.' })}
       ${inputField({ name: 'full_name', label: 'Full name', required: true })}
       ${inputField({ name: 'position', label: 'Position', required: true, placeholder: 'e.g. Dialysis Nurse' })}
-      ${selectField({ name: 'role', label: 'Protected role', options: [{ value: 'staff', label: 'Staff' }, { value: 'super_admin', label: 'Super Administrator' }], value: 'staff', required: true })}
+      ${selectField({ name: 'role', label: 'Protected role', options: [{ value: 'staff', label: 'Staff' }, { value: 'super_admin', label: 'Administrator' }], value: 'staff', required: true })}
       ${inputField({ name: 'contact_number', label: 'Contact number', required: false })}
       <div class="form-field span-2"><label>Permissions</label><div class="checkbox-grid">${Object.entries(PERMISSION_LABELS).map(([key, label]) => `<label><input type="checkbox" name="permissions" value="${key}" checked /> <span>${label}</span></label>`).join('')}</div></div>
     </div></form>`,
@@ -112,7 +112,7 @@ async function openAssignRoleModal(user, api, reload) {
     title: 'Assign authorized role',
     subtitle: `${user.full_name || user.email} · ${user.email}`,
     content: `<form id="assign-role-form" novalidate><div class="form-grid">
-      ${selectField({ name: 'role', label: 'New role', options: [{ value: 'patient', label: 'Patient' }, { value: 'staff', label: 'Staff' }, { value: 'super_admin', label: 'Super Administrator' }], value: user.role, required: true })}
+      ${selectField({ name: 'role', label: 'New role', options: [{ value: 'patient', label: 'Patient' }, { value: 'staff', label: 'Staff' }, { value: 'super_admin', label: 'Administrator' }], value: user.role, required: true })}
       ${inputField({ name: 'position', label: 'Position (staff roles)', value: user.position || 'Dialysis Nurse', required: false })}
     </div><p class="field-hint">Roles are stored in protected STAFF/PATIENTS records, never in frontend metadata. Self-demotion is prevented.</p></form>`,
     actions: [
@@ -140,55 +140,39 @@ async function openAssignRoleModal(user, api, reload) {
 async function renderDashboard(container, api) {
   showLoading(container, 'Loading administrator dashboard…');
   const stats = await rpc('get_admin_dashboard_stats');
-  const analytics = stats.analytics || {};
-  const statusCounts = analytics.appointment_status_counts || {};
-  const trend = analytics.appointments?.trend || [];
-  const byMachine = analytics.machine_utilization?.by_machine || [];
+  const total = Number(stats.total_appointments || 0);
+  const missed = Number(stats.missed_appointments || 0);
+  const missedRate = total ? ((missed / total) * 100).toFixed(1) : '0.0';
+  const history = (stats.recent_activities || []).filter((r) => r.module === 'Appointments').slice(0, 5);
+  const historyHtml = history.length
+    ? `<ol class="dash-history">${history.map((r, i) => `<li><div class="dash-history-title"><strong>${esc(r.activity)}</strong>${i === 0 ? '<span class="dash-current">Current</span>' : ''}</div><small>${esc(formatDateTime(r.created_at))}${r.actor ? ` · ${esc(r.actor)}` : ''}</small></li>`).join('')}</ol>`
+    : '<p class="muted">No appointment activity recorded yet.</p>';
   container.innerHTML = `
-    <div class="welcome-banner">
-      <div>
-        <p class="eyebrow">Super Administrator</p>
-        <h1>Welcome, ${esc(api.context.displayName)}</h1>
-        <p>System-wide operational overview, machine utilization, and audit logs from live Supabase records.</p>
-      </div>
-      <div class="section-actions"><button type="button" class="btn btn-primary" data-nav="analytics-and-reports">Analytics and Reports</button><button type="button" class="btn btn-secondary" data-nav="audit-logs">Audit Logs</button></div>
-    </div>
+    ${renderSectionHeader({ eyebrow: 'Administrator', title: 'Dashboard', subtitle: 'Appointment status, attendance and recent status history.', actions: '<button type="button" class="btn btn-primary" data-nav="analytics-and-reports">Analytics and Reports</button><button type="button" class="btn btn-secondary" data-nav="audit-logs">Audit Logs</button>' })}
     <div class="panel-stack">
-      <div class="panel-grid four">
-        ${renderStatCard({ label: 'Total patients', value: stats.total_patients ?? 0, note: 'PATIENTS records' })}
-        ${renderStatCard({ label: 'Active staff', value: stats.active_staff ?? 0, note: 'STAFF records' })}
-        ${renderStatCard({ label: 'Total appointments', value: stats.total_appointments ?? 0, note: 'All appointment records' })}
-        ${renderStatCard({ label: 'Completed sessions', value: stats.completed_sessions ?? 0, note: 'DIALYSIS_SESSIONS', tone: 'green' })}
-      </div>
-      <div class="panel-grid four">
-        ${renderStatCard({ label: 'Pending', value: stats.pending ?? 0, note: 'Appointment requests', tone: 'amber' })}
-        ${renderStatCard({ label: 'Under Review', value: stats.under_review ?? 0, note: 'Appointment requests', tone: 'red' })}
-        ${renderStatCard({ label: 'Confirmed', value: stats.confirmed ?? 0, note: 'Machine assigned', tone: 'green' })}
-        ${renderStatCard({ label: 'Rejected', value: stats.rejected ?? 0, note: 'Appointment requests', tone: 'red' })}
+      <div class="panel-grid three">
+        ${renderStatCard({ label: 'Appointments', value: total, note: 'Recorded requests' })}
+        ${renderStatCard({ label: 'Completed sessions', value: stats.completed_sessions ?? 0, note: 'Recorded dialysis sessions', tone: 'green' })}
+        ${renderStatCard({ label: 'Missed attendance', value: missed, note: `${missedRate}% of ${total} recorded`, tone: 'red' })}
       </div>
       <div class="chart-grid">
-        ${chartCard({ title: 'Appointment status distribution', subtitle: 'Last 30 days from get_admin_dashboard_stats', body: donutChart({ items: Object.entries(statusCounts).map(([label, value], index) => ({ label, value, color: ['#0a4fa0', '#d62828', '#16875a', '#b7791f'][index % 4] })) }), className: 'span-2' })}
-        ${chartCard({ title: 'Appointment trend', subtitle: 'Daily operational requests', body: lineChart({ labels: trend.map((r) => r.period), series: [{ name: 'Total', values: trend.map((r) => r.total), color: '#0a4fa0' }, { name: 'Confirmed', values: trend.map((r) => r.confirmed), color: '#16875a' }] }) })}
-        ${chartCard({ title: 'Machine utilization by machine', subtitle: 'Occupied slots in the last 30 days', body: barChart({ labels: byMachine.map((r) => r.machine_code), values: byMachine.map((r) => r.occupied_slots), color: '#0a4fa0' }) })}
+        <section class="card">
+          <div class="card-header"><div><h2>Appointment status</h2><p>Current status of recorded appointments.</p></div></div>
+          ${donutChart({ items: [
+            { label: 'Pending', value: stats.pending ?? 0, color: '#b7791f' },
+            { label: 'Confirmed', value: stats.confirmed ?? 0, color: '#16875a' },
+            { label: 'Under review', value: stats.under_review ?? 0, color: '#7c3aed' }
+          ] })}
+        </section>
+        <section class="card">
+          <div class="card-header"><div><h2>Status history</h2><p>Most recent appointment activity from the audit log.</p></div></div>
+          ${historyHtml}
+        </section>
       </div>
-      <section class="card">
-        <div class="card-header"><div><h2>Recent system activity</h2><p>Latest audit-backed events.</p></div></div>
-        ${renderTable({
-          columns: [
-            { label: 'Activity', render: (r) => esc(r.activity) },
-            { label: 'Module', render: (r) => esc(r.module) },
-            { label: 'Actor', render: (r) => esc(r.actor || 'System') },
-            { label: 'Severity', render: (r) => badge(r.severity) },
-            { label: 'Time', render: (r) => esc(formatDateTime(r.created_at)) }
-          ],
-          rows: stats.recent_activities || [],
-          emptyTitle: 'No recent activity',
-          emptyMessage: 'System actions will appear here.'
-        })}
-      </section>
     </div>`;
   $$('[data-nav]', container).forEach((button) => button.addEventListener('click', () => api.navigate(button.dataset.nav)));
 }
+
 
 async function renderUserManagement(container, api) {
   showLoading(container, 'Loading users…');
@@ -206,12 +190,12 @@ async function renderUserManagement(container, api) {
   function render() {
     const rows = filtered();
     container.innerHTML = `
-      ${renderSectionHeader({ eyebrow: 'Super Administrator', title: 'User Management', subtitle: loaded.source, actions: `<button type="button" class="btn btn-primary" data-create-staff>Create staff account</button>` })}
+      ${renderSectionHeader({ eyebrow: 'Administrator', title: 'User Management', subtitle: loaded.source, actions: `<button type="button" class="btn btn-primary" data-create-staff>Create staff account</button>` })}
       <div class="panel-stack">
         <section class="card">
           <div class="toolbar">
             <div class="form-field"><label for="user-search">Search</label><input id="user-search" type="search" value="${esc(state.search)}" placeholder="Name, email, user ID or position" /></div>
-            <div class="form-field"><label for="user-role">Role</label><select id="user-role"><option value="">All roles</option><option value="patient" ${state.role === 'patient' ? 'selected' : ''}>Patient</option><option value="staff" ${state.role === 'staff' ? 'selected' : ''}>Staff</option><option value="super_admin" ${state.role === 'super_admin' ? 'selected' : ''}>Super Administrator</option></select></div>
+            <div class="form-field"><label for="user-role">Role</label><select id="user-role"><option value="">All roles</option><option value="patient" ${state.role === 'patient' ? 'selected' : ''}>Patient</option><option value="staff" ${state.role === 'staff' ? 'selected' : ''}>Staff</option><option value="super_admin" ${state.role === 'super_admin' ? 'selected' : ''}>Administrator</option></select></div>
             <div class="form-field"><label for="user-status">Status</label><select id="user-status"><option value="">All statuses</option><option value="Active" ${state.status === 'Active' ? 'selected' : ''}>Active</option><option value="Inactive" ${state.status === 'Inactive' ? 'selected' : ''}>Inactive</option></select></div>
           </div>
           ${renderTable({
@@ -230,7 +214,7 @@ async function renderUserManagement(container, api) {
           })}
         </section>
       </div>`;
-    $('#user-search', container)?.addEventListener('input', (event) => { state.search = event.target.value; render(); });
+    $('#user-search', container)?.addEventListener('input', (event) => { state.search = event.target.value; keepSearchFocus(container, render); });
     $('#user-role', container)?.addEventListener('change', (event) => { state.role = event.target.value; render(); });
     $('#user-status', container)?.addEventListener('change', (event) => { state.status = event.target.value; render(); });
     $('[data-create-staff]', container)?.addEventListener('click', async () => {
@@ -278,12 +262,12 @@ async function renderStaffManagement(container, api) {
   function render() {
     const rows = filtered();
     container.innerHTML = `
-      ${renderSectionHeader({ eyebrow: 'Super Administrator', title: 'Staff Management and Roles', subtitle: 'Protected roles and permissions are stored in STAFF, not frontend metadata.' })}
+      ${renderSectionHeader({ eyebrow: 'Administrator', title: 'Staff Management and Roles', subtitle: 'Roles and permissions control what each staff account can do.', actions: '<button type="button" class="btn btn-primary" data-create-staff>Add staff</button>' })}
       <div class="panel-stack">
         <section class="card">
           <div class="toolbar">
             <div class="form-field"><label for="staff-search">Search</label><input id="staff-search" type="search" value="${esc(state.search)}" placeholder="Name, email or position" /></div>
-            <div class="form-field"><label for="staff-role">Role</label><select id="staff-role"><option value="">All roles</option><option value="staff" ${state.role === 'staff' ? 'selected' : ''}>Staff</option><option value="super_admin" ${state.role === 'super_admin' ? 'selected' : ''}>Super Administrator</option></select></div>
+            <div class="form-field"><label for="staff-role">Role</label><select id="staff-role"><option value="">All roles</option><option value="staff" ${state.role === 'staff' ? 'selected' : ''}>Staff</option><option value="super_admin" ${state.role === 'super_admin' ? 'selected' : ''}>Administrator</option></select></div>
             <div class="form-field"><label for="staff-status">Status</label><select id="staff-status"><option value="">All statuses</option><option value="Active" ${state.status === 'Active' ? 'selected' : ''}>Active</option><option value="Inactive" ${state.status === 'Inactive' ? 'selected' : ''}>Inactive</option></select></div>
           </div>
           ${renderTable({
@@ -293,7 +277,6 @@ async function renderStaffManagement(container, api) {
               { label: 'Role', render: (s) => badge(roleLabel(s.role)) },
               { label: 'Status', render: (s) => badge(s.account_status) },
               { label: 'Contact', render: (s) => esc(s.contact_number || '—') },
-              { label: 'Permissions', render: (s) => esc(permissionSummary(s.permissions)) },
               { label: 'Actions', className: 'actions', render: (s) => `<button type="button" class="btn btn-secondary btn-small" data-edit-staff="${esc(s.staff_id)}">Edit</button>` }
             ],
             rows,
@@ -302,9 +285,10 @@ async function renderStaffManagement(container, api) {
           })}
         </section>
       </div>`;
-    $('#staff-search', container)?.addEventListener('input', (event) => { state.search = event.target.value; render(); });
+    $('#staff-search', container)?.addEventListener('input', (event) => { state.search = event.target.value; keepSearchFocus(container, render); });
     $('#staff-role', container)?.addEventListener('change', (event) => { state.role = event.target.value; render(); });
     $('#staff-status', container)?.addEventListener('change', (event) => { state.status = event.target.value; render(); });
+    $('[data-create-staff]', container)?.addEventListener('click', () => openCreateStaffModal(api, async () => { staff = await selectOrThrow((await getSupabase()).from('staff').select('*').order('full_name')); render(); }));
     $$('[data-edit-staff]', container).forEach((button) => button.addEventListener('click', async () => {
       const member = staff.find((s) => s.staff_id === button.dataset.editStaff);
       if (!member) return;
@@ -315,7 +299,7 @@ async function renderStaffManagement(container, api) {
           ${inputField({ name: 'full_name', label: 'Full name', value: member.full_name, required: true })}
           ${inputField({ name: 'position', label: 'Position', value: member.position, required: true })}
           ${inputField({ name: 'contact_number', label: 'Contact number', value: member.contact_number || '', required: false })}
-          ${selectField({ name: 'role', label: 'Protected role', options: [{ value: 'staff', label: 'Staff' }, { value: 'super_admin', label: 'Super Administrator' }], value: member.role, required: true })}
+          ${selectField({ name: 'role', label: 'Protected role', options: [{ value: 'staff', label: 'Staff' }, { value: 'super_admin', label: 'Administrator' }], value: member.role, required: true })}
           ${selectField({ name: 'account_status', label: 'Account status', options: ['Active', 'Inactive'], value: member.account_status, required: true })}
           <div class="form-field span-2"><label>Permissions</label><div class="checkbox-grid">${Object.entries(PERMISSION_LABELS).map(([key, label]) => `<label><input type="checkbox" name="permissions" value="${key}" ${member.permissions?.[key] ? 'checked' : ''} /> <span>${label}</span></label>`).join('')}</div></div>
         </div><p class="field-hint">You cannot change your own role, status or privileges.</p></form>`,
@@ -379,7 +363,7 @@ async function renderSystemConfiguration(container, api) {
     const hours = config.operating_hours || { open: '08:00', close: '17:00' };
     const docs = Array.isArray(config.required_document_types) ? config.required_document_types : [];
     container.innerHTML = `
-      ${renderSectionHeader({ eyebrow: 'Super Administrator', title: 'System Configuration', subtitle: 'Operating days, hours, time slots and booking/capacity defaults. Sunday remains closed.' })}
+      ${renderSectionHeader({ eyebrow: 'Administrator', title: 'System Configuration', subtitle: 'Operating days, hours, time slots and booking/capacity defaults. Sunday remains closed.' })}
       <form id="system-config-form" novalidate>
         <div class="panel-stack">
           <section class="card">
@@ -544,7 +528,7 @@ async function renderMachineScheduleConfiguration(container, api) {
   function render() {
     const slots = configTimeSlots(config);
     container.innerHTML = `
-      ${renderSectionHeader({ eyebrow: 'Super Administrator', title: 'Machine and Schedule Configuration', subtitle: 'Machines, generated slots and schedule availability from live Supabase records.', actions: `<button type="button" class="btn btn-primary" data-add-machine>Register machine</button>` })}
+      ${renderSectionHeader({ eyebrow: 'Administrator', title: 'Machine and Schedule Configuration', subtitle: 'Machines, generated slots and schedule availability from live Supabase records.', actions: `<button type="button" class="btn btn-primary" data-add-machine>Register machine</button>` })}
       <div class="panel-stack">
         <section class="card"><div class="card-header"><div><h2>Current schedule configuration</h2><p>Operating days, hours and time slots are managed in System Configuration.</p></div><button type="button" class="btn btn-secondary btn-small" data-nav="system-configuration">Open System Configuration</button></div>
           ${renderKeyValue([
@@ -626,124 +610,407 @@ async function renderMachineScheduleConfiguration(container, api) {
   render();
 }
 
+const ANALYTICS_KEYS = ['trends', 'demographics', 'attendance', 'machines', 'demand'];
+const ANALYTICS_CODES = { trends: '4.1', demographics: '4.2', attendance: '4.3', machines: '4.4', demand: '4.5' };
+const ANALYTICS_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+  .map((label, index) => ({ value: String(index + 1), label }));
+const ANALYTICS_AGE_GROUPS = [
+  { value: '0-17', label: '0–17 years' }, { value: '18-39', label: '18–39 years' },
+  { value: '40-59', label: '40–59 years' }, { value: '60+', label: '60 years and over' },
+  { value: 'Not recorded', label: 'Not recorded' }
+];
+const ANALYTICS_SEXES = ['Male', 'Female', 'Prefer not to say', 'Other', 'Not recorded'].map((v) => ({ value: v, label: v }));
+const ANALYTICS_MUNICIPALITIES = [
+  'Agoncillo', 'Alitagtag', 'Balayan', 'Balete', 'Batangas City', 'Bauan', 'Calaca', 'Calatagan', 'Cuenca', 'Ibaan',
+  'Laurel', 'Lemery', 'Lian', 'Lipa City', 'Lobo', 'Mabini', 'Malvar', 'Mataasnakahoy', 'Nasugbu', 'Padre Garcia',
+  'Rosario', 'San Jose', 'San Juan', 'San Luis', 'San Nicolas', 'San Pascual', 'Santa Teresita', 'Santo Tomas',
+  'Taal', 'Talisay', 'Tanauan City', 'Taysan', 'Tingloy', 'Tuy', 'Outside Batangas', 'Not recorded'
+].map((v) => ({ value: v, label: v }));
+const ANALYTICS_OUTCOMES = [
+  { value: 'Completed', label: 'Completed (dialysis session done)' }, { value: 'Cancelled', label: 'Cancelled' },
+  { value: 'Missed', label: 'Missed (no-show)' }
+];
+const ANALYTICS_MACHINE_STATUSES = [
+  { value: 'Available', label: 'Available' }, { value: 'Occupied', label: 'Occupied' },
+  { value: 'Unavailable', label: 'Unavailable (maintenance or offline)' }
+];
+const ANALYTICS_WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((v) => ({ value: v, label: v }));
+
+function cleanAnalyticsFilters(data = {}) {
+  return Object.fromEntries(Object.entries(data)
+    .filter(([, value]) => typeof value === 'string' && value.trim() !== '')
+    .map(([key, value]) => [key, value.trim()]));
+}
+
+function hasAnalyticsFilters(filters = {}) {
+  return Object.keys(cleanAnalyticsFilters(filters)).length > 0;
+}
+
+function analyticsYearOptions() {
+  const current = Number(manilaTodayISO().slice(0, 4));
+  return [0, 1, 2, 3, 4].map((offset) => ({ value: String(current + 1 - offset), label: String(current + 1 - offset) }));
+}
+
+function analyticsFilterTypes(key, extras = {}) {
+  const dates = { id: 'dates', label: 'Date range', control: 'dates', keys: ['date_from', 'date_to'] };
+  const month = { id: 'month', label: 'Month', control: 'select', keys: ['month'], options: ANALYTICS_MONTHS };
+  const year = { id: 'year', label: 'Year', control: 'select', keys: ['year'], options: analyticsYearOptions() };
+  const pick = (id, label, options) => ({ id, label, control: 'select', keys: [id], options });
+  const machineOptions = (extras.machines || []).map((m) => ({
+    value: m.machine_id,
+    label: `${m.machine_code} · ${m.machine_name}${m.machine_status !== 'Available' && m.machine_status !== 'Occupied' ? ` (${m.machine_status})` : ''}`
+  }));
+  const slotOptions = (extras.slots || []).map((t) => ({ value: t.id, label: t.display || t.label || t.id }));
+  switch (key) {
+    case 'trends': return [dates, month, year];
+    case 'demographics': return [pick('age_group', 'Age group', ANALYTICS_AGE_GROUPS), pick('sex', 'Sex', ANALYTICS_SEXES), pick('municipality', 'Municipality', ANALYTICS_MUNICIPALITIES)];
+    case 'attendance': return [dates, pick('status', 'Outcome', ANALYTICS_OUTCOMES), month, year];
+    case 'machines': return [pick('machine_id', 'Machine', machineOptions), pick('machine_status', 'Machine status', ANALYTICS_MACHINE_STATUSES), dates, month, year];
+    default: return [pick('weekday', 'Day of the week', ANALYTICS_WEEKDAYS), pick('time_slot', 'Time slot', slotOptions), dates, month, year];
+  }
+}
+
+function analyticsFilterText(type, draft) {
+  if (type.control === 'dates') return `${draft.date_from || 'period start'} to ${draft.date_to || 'period end'}`;
+  const value = draft[type.keys[0]];
+  return type.options.find((o) => o.value === value)?.label || value;
+}
+
+function analyticsValueControl(key, type) {
+  if (!type) return '';
+  if (type.control === 'dates') {
+    return inputField({ name: 'value_from', id: `f-${key}-value_from`, label: 'From date', type: 'date', value: '' })
+      + inputField({ name: 'value_to', id: `f-${key}-value_to`, label: 'To date', type: 'date', value: '' });
+  }
+  return selectField({ name: 'value', id: `f-${key}-value`, label: type.label, options: type.options, value: '', placeholder: `Choose ${type.label.toLowerCase()}` });
+}
+
+function analyticsFilterBar(key, types, draft, applied) {
+  const active = hasAnalyticsFilters(applied);
+  const chips = types
+    .filter((t) => t.keys.some((k) => draft[k]))
+    .map((t) => `<span class="chip">${esc(t.label)}: ${esc(analyticsFilterText(t, draft))}<button type="button" class="analytics-chip-remove" data-remove-filter="${key}" data-filter-id="${t.id}" aria-label="Remove ${esc(t.label)} filter" style="margin-left:.35rem;border:0;background:none;cursor:pointer;font-weight:700">×</button></span>`)
+    .join('');
+  return `<form class="analytics-filters" data-filter-form="${key}" novalidate>
+    <div class="filter-bar">
+      ${selectField({ name: 'filter_type', id: `f-${key}-filter_type`, label: 'Filter', options: types.map((t) => ({ value: t.id, label: t.label })), value: '', placeholder: 'Choose a filter' })}
+      <div class="analytics-filter-value" data-filter-value="${key}" style="display:contents"></div>
+      <button type="button" class="btn btn-small btn-secondary" data-add-filter="${key}">Add filter</button>
+    </div>
+    <div class="analytics-chips" style="display:flex;flex-wrap:wrap;gap:.4rem;margin:.6rem 0">${chips || '<span class="field-hint">No filters. This category uses the measurement period.</span>'}</div>
+    <div class="form-actions">
+      <span class="field-hint" style="margin-right:auto">${active ? 'Filters active for this category only.' : 'Add one or more filters, then press Apply filters. Filters affect this category only.'}</span>
+      <button type="button" class="btn btn-small btn-secondary" data-reset-filter="${key}">Reset filters</button>
+      <button type="button" class="btn btn-small btn-primary" data-apply-filter="${key}">Apply filters</button>
+    </div>
+  </form>`;
+}
+
+function analyticsTrendsFilters(d, filters) {
+  return analyticsFilterBar('trends', analyticsFilterTypes('trends'), d, filters);
+}
+
+function analyticsDemographicsFilters(d, filters) {
+  return analyticsFilterBar('demographics', analyticsFilterTypes('demographics'), d, filters);
+}
+
+function analyticsAttendanceFilters(d, filters) {
+  return analyticsFilterBar('attendance', analyticsFilterTypes('attendance'), d, filters);
+}
+
+function analyticsMachinesFilters(d, filters, machines) {
+  return analyticsFilterBar('machines', analyticsFilterTypes('machines', { machines }), d, filters);
+}
+
+function analyticsDemandFilters(d, filters, slots) {
+  return analyticsFilterBar('demand', analyticsFilterTypes('demand', { slots }), d, filters);
+}
+
+const ANALYTICS_CATEGORY_META = {
+  trends: { title: 'Monthly Appointment Trends and Completed Dialysis Sessions', description: 'Appointment volume and completed dialysis sessions over time.' },
+  demographics: { title: 'Patient Demographics', description: 'Registered patients by age group, sex, and municipality.' },
+  attendance: { title: 'Patient Attendance, Cancellations, and Missed Appointments', description: 'Recorded attendance outcomes and rates. Scheduled means no outcome is recorded yet.' },
+  machines: { title: 'Dialysis Machine Utilization and Availability', description: 'Machine occupancy, machine status, and available capacity.' },
+  demand: { title: 'Recurring Treatment Schedules and Appointment Demand', description: 'Requests and recurring schedules by weekday and time slot.' }
+};
+const ANALYTICS_CATEGORY_OPTIONS = ANALYTICS_KEYS.map((k) => ({ value: k, label: `${ANALYTICS_CODES[k]} – ${ANALYTICS_CATEGORY_META[k].title}` }));
+const ANALYTICS_PIE_COLORS = ['#0a4fa0', '#d62828', '#16875a', '#b7791f'];
+
+function pctText(v) {
+  return v === null || v === undefined ? '—' : `${v}%`;
+}
+
+function groupTotals(rows, keyField, valueField) {
+  const totals = new Map();
+  for (const r of rows || []) totals.set(r[keyField], (totals.get(r[keyField]) || 0) + Number(r[valueField] || 0));
+  return [...totals.entries()].map(([label, value]) => ({ label, value }));
+}
+
+function countBy(rows, field) {
+  return groupTotals((rows || []).map((r) => ({ ...r, _one: 1 })), field, '_one');
+}
+
+function analyticsRecommendationsCard(key, recs) {
+  const list = recs || [];
+  return `<section class="card"><div class="card-header"><div><h2>Recommendations</h2><p>Rule-based, from ${esc(ANALYTICS_CODES[key])} records in the selected filters only.</p></div></div>
+      ${list.length ? `<ul class="insight-list">${list.map((r) => `<li><span class="badge ${r.severity === 'warning' ? 'badge-warning' : 'badge-neutral'}">${esc(r.severity === 'warning' ? 'Action' : 'Note')}</span> <strong>${esc(r.area)}:</strong> ${esc(r.message)}</li>`).join('')}</ul>` : '<p class="field-hint">No recommendations for the current filters.</p>'}
+    </section>`;
+}
+
 async function renderAnalytics(container, api) {
   showLoading(container, 'Loading analytics workspace…');
-  const state = { start: addDays(manilaTodayISO(), -29), end: manilaTodayISO(), granularity: 'daily', bundle: null, insights: null };
-  async function load() {
-    state.bundle = await rpc('get_analytics_bundle', { p_start_date: state.start, p_end_date: state.end, p_granularity: state.granularity });
-    try {
-      state.insights = await rpc('get_analytics_insights', { p_start_date: state.start, p_end_date: state.end });
-    } catch (error) {
-      state.insights = null;
-      toast(`Insights unavailable: ${error.message}`, 'error');
+  const state = {
+    start: addDays(manilaTodayISO(), -29), end: manilaTodayISO(), granularity: 'daily',
+    bundle: null, data: {}, errors: {}, category: 'trends',
+    applied: { trends: {}, demographics: {}, attendance: {}, machines: {}, demand: {} },
+    draft: {}
+  };
+
+  function categoryCall(key) {
+    const filters = state.applied[key] || {};
+    switch (key) {
+      case 'trends': return ['get_analytics_trends', { p_start_date: state.start, p_end_date: state.end, p_granularity: state.granularity, p_filters: filters }];
+      case 'demographics': return ['get_analytics_demographics', { p_end_date: state.end, p_filters: filters }];
+      case 'attendance': return ['get_analytics_attendance', { p_start_date: state.start, p_end_date: state.end, p_filters: filters }];
+      case 'machines': return ['get_analytics_machines', { p_start_date: state.start, p_end_date: state.end, p_filters: filters }];
+      default: return ['get_analytics_demand', { p_start_date: state.start, p_end_date: state.end, p_filters: filters }];
     }
   }
+
+  async function fetchCategory(key) {
+    const [name, args] = categoryCall(key);
+    try {
+      state.data[key] = await rpc(name, args);
+      state.errors[key] = null;
+    } catch (error) {
+      state.data[key] = null;
+      state.errors[key] = error.message;
+    }
+  }
+
+  async function loadAll() {
+    state.bundle = await rpc('get_analytics_bundle', { p_start_date: state.start, p_end_date: state.end, p_granularity: state.granularity });
+    await Promise.all(ANALYTICS_KEYS.map(fetchCategory));
+  }
+
+  // Reads the unapplied values of every form before the page is redrawn, so a pending edit in one category survives an action in another.
+  const typesFor = (key) => analyticsFilterTypes(key, { machines: state.data.machines?.machines, slots: state.data.demand?.time_slots });
+
+  function addFilter(key) {
+    captureDrafts();
+    const form = $(`[data-filter-form="${key}"]`, container);
+    const type = typesFor(key).find((t) => t.id === form?.querySelector('[name="filter_type"]')?.value);
+    if (!type) { toast('Choose a filter first.', 'error'); return; }
+    const next = { ...(state.draft[key] || {}) };
+    if (type.control === 'dates') {
+      const from = form.querySelector('[name="value_from"]')?.value || '';
+      const to = form.querySelector('[name="value_to"]')?.value || '';
+      if (!from && !to) { toast('Enter a From date, a To date, or both.', 'error'); return; }
+      delete next.date_from; delete next.date_to;
+      if (from) next.date_from = from;
+      if (to) next.date_to = to;
+    } else {
+      const value = form.querySelector('[name="value"]')?.value || '';
+      if (!value) { toast(`Choose a ${type.label.toLowerCase()} first.`, 'error'); return; }
+      next[type.keys[0]] = value;
+    }
+    const clean = cleanAnalyticsFilters(next);
+    if (!clean.month && !clean.year && clean.date_from && clean.date_to && clean.date_to < clean.date_from) {
+      toast('The "To date" must be on or after the "From date".', 'error');
+      return;
+    }
+    state.draft[key] = clean;
+    render();
+  }
+
+  function removeFilter(key, filterId) {
+    captureDrafts();
+    const type = typesFor(key).find((t) => t.id === filterId);
+    const next = { ...(state.draft[key] || {}) };
+    (type?.keys || []).forEach((k) => delete next[k]);
+    state.draft[key] = next;
+    render();
+  }
+
+  function captureDrafts() {
+    // Category filter drafts are kept in state.draft; nothing else to capture.
+  }
+
+  function draftOf(key) {
+    return state.draft[key] || state.applied[key] || {};
+  }
+
+  async function applyCategory(key, button) {
+    captureDrafts();
+    const filters = cleanAnalyticsFilters(state.draft[key] || {});
+    const monthOrYear = Boolean(filters.month || filters.year);
+    if (!monthOrYear && filters.date_from && filters.date_to && filters.date_to < filters.date_from) {
+      toast('The "To date" must be on or after the "From date".', 'error');
+      return;
+    }
+    state.draft[key] = filters;
+    state.applied[key] = { ...filters };
+    await withButton(button, async () => {
+      await fetchCategory(key);
+      if (state.errors[key]) toast(state.errors[key], 'error');
+      render();
+    }, { label: 'Applying…' });
+  }
+
+  async function resetCategory(key, button) {
+    captureDrafts();
+    state.draft[key] = {};
+    state.applied[key] = {};
+    await withButton(button, async () => {
+      await fetchCategory(key);
+      render();
+    }, { label: 'Resetting…' });
+  }
+
+  function categoryKpiNote(key, text) {
+    return hasAnalyticsFilters(state.applied[key]) ? `${text} · filtered (${ANALYTICS_CODES[key]})` : text;
+  }
+
+  function categoryBody(key) {
+    const T = state.data.trends, D = state.data.demographics, A = state.data.attendance, M = state.data.machines, N = state.data.demand;
+    const unavailable = (k) => `<p class="field-hint">Unavailable for this selection${state.errors[k] ? `: ${esc(state.errors[k])}` : ''}.</p>`;
+    if (key === 'trends') {
+      const rows = T?.trend || [];
+      return `<div class="panel-grid four">
+          ${renderStatCard({ label: 'Appointments in range', value: T ? T.kpis.appointments_total ?? 0 : '—', note: T ? categoryKpiNote(key, 'Operational requests') : 'Unavailable' })}
+          ${renderStatCard({ label: 'Confirmed', value: T ? T.kpis.confirmed ?? 0 : '—', note: 'Confirmed requests', tone: 'green' })}
+          ${renderStatCard({ label: 'Pending', value: T ? T.kpis.pending ?? 0 : '—', note: 'Awaiting review', tone: 'amber' })}
+          ${renderStatCard({ label: 'Completed sessions', value: T ? T.kpis.completed_sessions ?? 0 : '—', note: T ? categoryKpiNote(key, 'Dialysis sessions') : 'Unavailable', tone: 'green' })}
+        </div>
+        <div class="chart-grid">
+          ${chartCard({ title: 'Appointment trend', subtitle: `${state.bundle.period.granularity} trend`, body: `${analyticsTrendsFilters(draftOf(key), state.applied[key])}${T ? lineChart({ labels: rows.map((r) => r.period), series: [{ name: 'Total', values: rows.map((r) => r.total), color: '#0a4fa0' }, { name: 'Confirmed', values: rows.map((r) => r.confirmed), color: '#16875a' }, { name: 'Pending', values: rows.map((r) => r.pending), color: '#b7791f' }] }) : unavailable(key)}` })}
+          ${chartCard({ title: 'Trend table', subtitle: 'Appointments by period', body: T ? renderTable({ columns: [{ label: 'Period', render: (r) => esc(r.period) }, { label: 'Total', render: (r) => esc(r.total) }, { label: 'Confirmed', render: (r) => esc(r.confirmed) }, { label: 'Pending', render: (r) => esc(r.pending) }], rows, emptyTitle: 'No appointments in range', emptyMessage: 'Requests in the selected range appear here.' }) : unavailable(key), className: 'span-2' })}
+        </div>
+        ${analyticsRecommendationsCard(key, T?.recommendations)}`;
+    }
+    if (key === 'demographics') {
+      const demo = D || {};
+      const ageRows = demo.age_sex || [];
+      return `<div class="panel-grid four">
+          ${renderStatCard({ label: 'Patients matching', value: D ? demo.total ?? 0 : '—', note: D ? categoryKpiNote(key, 'Registered on or before the end date') : 'Unavailable' })}
+          ${renderStatCard({ label: 'Municipality to confirm', value: D ? demo.to_confirm ?? 0 : '—', note: 'Matched from address text', tone: 'amber' })}
+          ${renderStatCard({ label: 'Municipality not recorded', value: D ? demo.not_recorded ?? 0 : '—', note: 'Must be completed before booking', tone: 'amber' })}
+          ${renderStatCard({ label: 'Age groups with patients', value: D ? groupTotals(ageRows, 'age_group', 'patients').length : '—', note: 'Recorded age groups' })}
+        </div>
+        <div class="chart-grid">
+          ${chartCard({ title: 'Patients by age group', subtitle: 'Registered patients', body: `${analyticsDemographicsFilters(draftOf(key), state.applied[key])}${D ? horizontalBars({ items: groupTotals(ageRows, 'age_group', 'patients').map((r) => ({ label: r.label, value: r.value })) }) : unavailable(key)}` })}
+          ${chartCard({ title: 'Patients by sex', subtitle: 'Recorded sex', body: D ? donutChart({ items: groupTotals(ageRows, 'sex', 'patients').map((r, index) => ({ label: r.label, value: r.value, color: ANALYTICS_PIE_COLORS[index % 4] })) }) : unavailable(key) })}
+          ${chartCard({ title: 'Patients by municipality', subtitle: 'Registered patients', body: D ? horizontalBars({ items: (demo.municipality || []).map((r) => ({ label: r.municipality, value: r.patients })) }) : unavailable(key), className: 'span-2' })}
+          ${chartCard({ title: 'Municipality table', subtitle: 'Patients and values to confirm', body: D ? renderTable({ columns: [{ label: 'Municipality', render: (r) => esc(r.municipality) }, { label: 'Patients', render: (r) => esc(r.patients) }, { label: 'To confirm', render: (r) => esc(r.to_confirm) }], rows: demo.municipality || [], emptyTitle: 'No municipality data', emptyMessage: 'Municipality is recorded on the patient profile.' }) : unavailable(key), className: 'span-2' })}
+        </div>
+        ${analyticsRecommendationsCard(key, demo.recommendations)}`;
+    }
+    if (key === 'attendance') {
+      const att = A?.counts || {};
+      const rates = A?.rates || {};
+      const statusItems = Object.entries(A?.status_counts || {}).map(([label, value], index) => ({ label, value, color: ANALYTICS_PIE_COLORS[index % 4] }));
+      return `<div class="panel-grid four">
+          ${renderStatCard({ label: 'Attended', value: A ? att.attended ?? 0 : '—', note: 'Completed dialysis session', tone: 'green' })}
+          ${renderStatCard({ label: 'Missed', value: A ? att.missed ?? 0 : '—', note: 'No-Show outcome', tone: 'amber' })}
+          ${renderStatCard({ label: 'Cancelled', value: A ? att.cancelled ?? 0 : '—', note: 'Cancelled outcome' })}
+          ${renderStatCard({ label: 'Attendance rate', value: A ? pctText(rates.attendance_rate) : '—', note: 'Attended / (Attended + Missed)', tone: 'green' })}
+        </div>
+        <div class="chart-grid">
+          ${chartCard({ title: 'Appointment status distribution', subtitle: 'Statuses in the selected range', body: `${analyticsAttendanceFilters(draftOf(key), state.applied[key])}${A ? donutChart({ items: statusItems }) : unavailable(key)}` })}
+          ${chartCard({ title: 'Outcome counts', subtitle: 'Recorded outcomes', body: A ? horizontalBars({ items: [{ label: 'Attended', value: att.attended ?? 0 }, { label: 'Missed', value: att.missed ?? 0 }, { label: 'Cancelled', value: att.cancelled ?? 0 }, { label: 'Scheduled, not yet recorded', value: att.scheduled_not_recorded ?? 0 }] }) : unavailable(key) })}
+          ${chartCard({ title: 'Rates', subtitle: 'Recorded outcomes only', body: A ? renderKeyValue([
+            ['Attendance rate', pctText(rates.attendance_rate), 'Attended / (Attended + Missed)'],
+            ['Missed rate', pctText(rates.missed_rate), 'Missed / (Attended + Missed)'],
+            ['Cancellation rate', pctText(rates.cancellation_rate), 'Cancelled / (Attended + Missed + Cancelled)']
+          ]) : unavailable(key), className: 'span-2' })}
+        </div>
+        ${analyticsRecommendationsCard(key, A?.recommendations)}`;
+    }
+    if (key === 'machines') {
+      const byMachine = M?.by_machine || [];
+      return `<div class="panel-grid four">
+          ${renderStatCard({ label: 'Machine utilization', value: M ? `${M.kpis.rate ?? 0}%` : '—', note: M ? categoryKpiNote(key, 'Occupied ÷ available slots') : 'Unavailable' })}
+          ${renderStatCard({ label: 'Occupied slots', value: M ? M.kpis.occupied_slots ?? 0 : '—', note: 'Reserved, booked, or completed', tone: 'amber' })}
+          ${renderStatCard({ label: 'Available slots', value: M ? M.kpis.total_available_slots ?? 0 : '—', note: 'Excludes maintenance', tone: 'green' })}
+          ${renderStatCard({ label: 'Machines in scope', value: M ? M.kpis.machines_in_scope ?? 0 : '—', note: 'Matches the machine filters' })}
+        </div>
+        <div class="chart-grid">
+          ${chartCard({ title: 'Machine utilization by machine', subtitle: 'Occupied machine slots', body: `${analyticsMachinesFilters(draftOf(key), state.applied[key], M?.machines)}${M ? barChart({ labels: byMachine.map((r) => r.machine_code), values: byMachine.map((r) => r.occupied_slots), color: '#0a4fa0' }) : unavailable(key)}` })}
+          ${chartCard({ title: 'Machine status', subtitle: 'Current status of machines', body: M ? donutChart({ items: countBy(M.machines || [], 'machine_status').map((r, index) => ({ ...r, color: ANALYTICS_PIE_COLORS[index % 4] })) }) : unavailable(key) })}
+          ${chartCard({ title: 'Utilization by time window', subtitle: 'Occupied and available slots', body: M ? renderTable({ columns: [{ label: 'Window start', render: (r) => esc(r.window_start) }, { label: 'Available slots', render: (r) => esc(r.available_slots) }, { label: 'Occupied slots', render: (r) => esc(r.occupied_slots) }, { label: 'Utilization', render: (r) => esc(`${r.rate}%`) }], rows: M.windows || [], emptyTitle: 'No slots in range', emptyMessage: 'Machine slots are generated for operating days.' }) : unavailable(key), className: 'span-2' })}
+        </div>
+        ${analyticsRecommendationsCard(key, M?.recommendations)}`;
+    }
+    // demand
+    const rec = N?.recurring || {};
+    const slots = N?.by_slot || [];
+    const days = N?.by_day || [];
+    const weekdays = N?.by_weekday || [];
+    return `<div class="panel-grid four">
+        ${renderStatCard({ label: 'Total requests', value: N ? N.total_requests ?? 0 : '—', note: N ? categoryKpiNote(key, 'Requests in range') : 'Unavailable' })}
+        ${renderStatCard({ label: 'Recurring requests', value: N ? rec.recurring_requests ?? 0 : '—', note: 'Excludes cancelled requests' })}
+        ${renderStatCard({ label: 'Verified schedules', value: N ? rec.verified_schedules ?? 0 : '—', note: 'Staff verified', tone: 'green' })}
+        ${renderStatCard({ label: 'Awaiting verification', value: N ? rec.unverified_patient_entries ?? 0 : '—', note: 'Patient entries to verify', tone: 'amber' })}
+      </div>
+      <div class="chart-grid">
+        ${chartCard({ title: 'Demand by time slot', subtitle: 'Requested time windows', body: `${analyticsDemandFilters(draftOf(key), state.applied[key], N?.time_slots)}${N ? horizontalBars({ items: slots.map((r) => ({ label: slotDisplay({}, r.label), value: r.requests })) }) : unavailable(key)}` })}
+        ${chartCard({ title: 'Demand by weekday', subtitle: 'Requested dates', body: N ? horizontalBars({ items: days.map((r) => ({ label: r.label, value: r.requests })) }) : unavailable(key) })}
+        ${chartCard({ title: 'Requests by weekday', subtitle: 'Recurring and one-off', body: N ? renderTable({ columns: [{ label: 'Weekday', render: (r) => esc(r.weekday) }, { label: 'Recurring', render: (r) => esc(r.recurring) }, { label: 'One-off', render: (r) => esc(r.one_off) }], rows: weekdays, emptyTitle: 'No requests in range', emptyMessage: 'Requests in the selected range appear here.' }) : unavailable(key), className: 'span-2' })}
+      </div>
+      ${analyticsRecommendationsCard(key, N?.recommendations)}`;
+  }
+
+  function renderAnalyticsView() {
+    if (!ANALYTICS_KEYS.includes(state.category)) state.category = 'trends';
+    // Summary cards come from the bundle for the page date range, not from a category's own filters.
+    const appts = state.bundle?.appointments || {};
+    const sessions = state.bundle?.sessions || {};
+    const rangeTotal = Number(appts.total_in_range || 0);
+    const confirmedRate = rangeTotal ? ((Number(appts.confirmed || 0) / rangeTotal) * 100).toFixed(1) : '0.0';
+    const summary = `<div class="panel-grid four">
+        ${renderStatCard({ label: 'Appointments', value: rangeTotal, note: 'Recorded requests' })}
+        ${renderStatCard({ label: 'Confirmed', value: appts.confirmed ?? 0, note: `${confirmedRate}% of recorded`, tone: 'green' })}
+        ${renderStatCard({ label: 'Pending', value: appts.pending ?? 0, note: 'Awaiting review', tone: 'amber' })}
+        ${renderStatCard({ label: 'Completed sessions', value: sessions.completed_in_range ?? 0, note: 'Dialysis sessions', tone: 'green' })}
+      </div>`;
+    return `${summary}<section class="card"><div class="card-header"><div><h2>Analytics category</h2><p>Choose one objective category. Each category has its own filters, charts, and recommendations.</p></div></div>
+        ${selectField({ name: 'category', id: 'analytics-category', label: 'Analytics category', options: ANALYTICS_CATEGORY_OPTIONS, value: state.category, required: true })}
+        <div class="form-actions"><button type="button" class="btn btn-secondary" data-print-analytics>Print / PDF</button><button type="button" class="btn btn-secondary" data-csv-analytics>Download CSV</button></div>
+      </section>
+      ${categoryBody(state.category)}`;
+  }
+
   function render() {
     const b = state.bundle;
     if (!b) {
-      container.innerHTML = `${renderSectionHeader({ eyebrow: 'Super Administrator', title: 'Analytics and Reports', subtitle: 'Operational analytics only; no clinical conclusions.' })}<div class="state-card state-loading"><span class="spinner"></span><h3>Loading analytics…</h3></div>`;
+      container.innerHTML = `${renderSectionHeader({ eyebrow: 'Administrator', title: 'Analytics and Reports', subtitle: 'Operational analytics only; no clinical conclusions.' })}<div class="state-card state-loading"><span class="spinner"></span><h3>Loading analytics…</h3></div>`;
       return;
     }
-    const appointments = b.appointments || {};
-    const sessions = b.sessions || {};
-    const utilization = b.machine_utilization || {};
-    const noShow = b.no_show || {};
-    const trend = appointments.trend || [];
-    const byMachine = utilization.by_machine || [];
-    const statusCounts = b.appointment_status_counts || {};
-    const demandSlots = b.demand?.by_slot || [];
-    const demandDays = b.demand?.by_day || [];
+
     container.innerHTML = `
-      ${renderSectionHeader({ eyebrow: 'Super Administrator', title: 'Analytics and Reports', subtitle: 'Operational scheduling and recorded outcomes only.' })}
+      ${renderSectionHeader({ eyebrow: 'Administrator', title: 'Analytics and Reports', subtitle: 'Operational scheduling and recorded outcomes only.' })}
       <div class="panel-stack">
-        <section class="card"><div class="card-header"><div><h2>Measurement period and definitions</h2><p>Asia/Manila. Available slots exclude unavailable/maintenance machines; No-Show uses explicit outcomes only.</p></div></div>
-          <form id="analytics-form" novalidate><div class="form-grid">
-            ${inputField({ name: 'start_date', label: 'Start date', type: 'date', value: state.start, required: true })}
-            ${inputField({ name: 'end_date', label: 'End date', type: 'date', value: state.end, required: true })}
-            ${selectField({ name: 'granularity', label: 'Granularity', options: ['daily', 'weekly', 'monthly'], value: state.granularity, required: true })}
-          </div><div class="form-actions"><button type="button" class="btn btn-primary" data-load-analytics>Load analytics</button><button type="button" class="btn btn-secondary" data-print-analytics>Print / PDF</button><button type="button" class="btn btn-secondary" data-csv-analytics>Download CSV</button></div></form>
-          ${renderKeyValue([
-            ['Measurement period', `${formatDate(b.period.start, true)} – ${formatDate(b.period.end, true)}`],
-            ['Available slot', b.definition.available_slot], ['Occupied slot', b.definition.occupied_slot],
-            ['Utilization formula', b.definition.utilization_formula], ['No-Show formula', b.definition.no_show_formula]
-          ])}
-        </section>
-        <div class="panel-grid four">
-          ${renderStatCard({ label: 'Appointments in range', value: appointments.total_in_range ?? 0, note: 'Operational requests' })}
-          ${renderStatCard({ label: 'Completed sessions', value: sessions.completed_in_range ?? 0, note: 'Dialysis sessions', tone: 'green' })}
-          ${renderStatCard({ label: 'Machine utilization', value: `${utilization.rate ?? 0}%`, note: `${utilization.occupied_slots ?? 0} / ${utilization.total_available_slots ?? 0} slots` })}
-          ${renderStatCard({ label: 'No-Show rate', value: `${noShow.rate ?? 0}%`, note: `${noShow.no_show_recorded ?? 0} explicit No-Show`, tone: 'amber' })}
-        </div>
-        <div class="chart-grid">
-          ${chartCard({ title: 'Appointment trend', subtitle: `${b.period.granularity} operational trend`, body: lineChart({ labels: trend.map((r) => r.period), series: [{ name: 'Total', values: trend.map((r) => r.total), color: '#0a4fa0' }, { name: 'Confirmed', values: trend.map((r) => r.confirmed), color: '#16875a' }, { name: 'Pending', values: trend.map((r) => r.pending), color: '#b7791f' }] }) })}
-          ${chartCard({ title: 'Machine utilization by machine', subtitle: 'Occupied machine slots', body: barChart({ labels: byMachine.map((r) => r.machine_code), values: byMachine.map((r) => r.occupied_slots), color: '#0a4fa0' }) })}
-          ${chartCard({ title: 'Appointment status distribution', subtitle: 'Statuses in selected range', body: donutChart({ items: Object.entries(statusCounts).map(([label, value], index) => ({ label, value, color: ['#0a4fa0', '#d62828', '#16875a', '#b7791f'][index % 4] })) }) })}
-          ${chartCard({ title: 'Demand by time slot', subtitle: 'Requested time windows', body: horizontalBars({ items: demandSlots.map((r) => ({ label: slotDisplay({}, r.label), value: r.requests })) }) })}
-          ${chartCard({ title: 'Demand by weekday', subtitle: 'Requested dates', body: horizontalBars({ items: demandDays.map((r) => ({ label: r.label, value: r.requests })) }), className: 'span-2' })}
-        </div>
-        ${renderInsights(state.insights)}
+        ${renderAnalyticsView()}
       </div>`;
-    $('#analytics-form', container)?.addEventListener('submit', (event) => event.preventDefault());
-    $('[data-load-analytics]', container)?.addEventListener('click', async (event) => {
-      const form = $('#analytics-form', container);
-      if (!validateForm(form)) return;
-      const data = formData(form);
-      state.start = data.start_date; state.end = data.end_date; state.granularity = data.granularity;
-      await withButton(event.currentTarget, async () => { await load(); render(); }, { label: 'Loading…' });
-    });
+
     $('[data-print-analytics]', container)?.addEventListener('click', () => printAnalyticsReport(b, { preparedBy: api.context.displayName }));
     $('[data-csv-analytics]', container)?.addEventListener('click', () => downloadAnalyticsCSV(b));
+    $('#analytics-category', container)?.addEventListener('change', (event) => { if (!event.target.value) return; captureDrafts(); state.category = event.target.value; render(); });
+    ANALYTICS_KEYS.forEach((key) => {
+      $(`[data-filter-form="${key}"]`, container)?.addEventListener('submit', (event) => event.preventDefault());
+      $(`#f-${key}-filter_type`, container)?.addEventListener('change', (event) => {
+        const slot = $(`[data-filter-value="${key}"]`, container);
+        if (slot) slot.innerHTML = analyticsValueControl(key, typesFor(key).find((t) => t.id === event.target.value));
+      });
+      $(`[data-add-filter="${key}"]`, container)?.addEventListener('click', () => addFilter(key));
+      container.querySelectorAll(`[data-remove-filter="${key}"]`).forEach((btn) => btn.addEventListener('click', () => removeFilter(key, btn.dataset.filterId)));
+      $(`[data-apply-filter="${key}"]`, container)?.addEventListener('click', (event) => applyCategory(key, event.currentTarget));
+      $(`[data-reset-filter="${key}"]`, container)?.addEventListener('click', (event) => resetCategory(key, event.currentTarget));
+    });
   }
-  await load();
-  render();
-}
 
-function renderInsights(ins) {
-  if (!ins) return '<section class="card"><div class="card-header"><div><h2>Insights</h2><p>Unavailable for this range.</p></div></div></section>';
-  const pct = (v) => (v === null || v === undefined ? '—' : `${v}%`);
-  const recs = ins.recommendations || [];
-  const attendance = ins.attendance || {};
-  const recurring = ins.recurring || {};
-  const demo = ins.demographics || {};
-  return `<div class="panel-stack">
-    <section class="card"><div class="card-header"><div><h2>Recommendations</h2><p>Rule-based, from recorded outcomes in the selected range. Thresholds: ${esc(JSON.stringify(ins.thresholds || {}))}</p></div></div>
-      ${recs.length ? `<ul class="insight-list">${recs.map((r) => `<li><span class="badge ${r.severity === 'warning' ? 'badge-warning' : 'badge-neutral'}">${esc(r.severity === 'warning' ? 'Action' : 'Note')}</span> <strong>${esc(r.area)}:</strong> ${esc(r.message)}</li>`).join('')}</ul>` : '<p class="field-hint">No recommendations for this range.</p>'}
-    </section>
-    <section class="card"><div class="card-header"><div><h2>Patient demographics</h2><p>Patients registered on or before the end date. Age is calculated as of today.</p></div></div>
-      ${renderTable({ columns: [
-        { label: 'Age group', render: (r) => esc(r.age_group) }, { label: 'Sex', render: (r) => esc(r.sex) }, { label: 'Patients', render: (r) => esc(r.patients) }
-      ], rows: demo.age_sex || [], emptyTitle: 'No patients yet', emptyMessage: 'Demographics appear once patients register.' })}
-      <h3 style="margin-top:1rem">By municipality</h3>
-      ${renderTable({ columns: [
-        { label: 'Municipality', render: (r) => esc(r.municipality) }, { label: 'Patients', render: (r) => esc(r.patients) },
-        { label: 'To confirm', render: (r) => esc(r.to_confirm) }
-      ], rows: demo.municipality || [], emptyTitle: 'No municipality data', emptyMessage: 'Municipality is recorded on the patient profile.' })}
-    </section>
-    <section class="card"><div class="card-header"><div><h2>Attendance outcomes</h2><p>Recorded outcomes only. Scheduled means not yet recorded.</p></div></div>
-      ${renderKeyValue([
-        ['Attended', attendance.attended ?? 0], ['Missed', attendance.missed ?? 0], ['Cancelled', attendance.cancelled ?? 0],
-        ['Scheduled, not yet recorded', attendance.scheduled_not_recorded ?? 0],
-        ['Attendance rate', pct(attendance.attendance_rate), 'Attended / (Attended + Missed)'],
-        ['Missed rate', pct(attendance.missed_rate), 'Missed / (Attended + Missed)'],
-        ['Cancellation rate', pct(attendance.cancellation_rate), 'Cancelled / (Attended + Missed + Cancelled)']
-      ])}
-    </section>
-    <section class="card"><div class="card-header"><div><h2>Recurring schedules and demand</h2><p>Recurring requests by weekday, excluding cancelled requests.</p></div></div>
-      ${renderKeyValue([
-        ['Recurring requests', recurring.recurring_requests ?? 0], ['Withdrawn after schedule change', recurring.superseded_requests ?? 0],
-        ['Verified recurring schedules', recurring.verified_schedules ?? 0], ['Awaiting staff verification', recurring.unverified_patient_entries ?? 0]
-      ])}
-      <div style="margin-top:1rem">${renderTable({ columns: [
-        { label: 'Weekday', render: (r) => esc(r.weekday) }, { label: 'Recurring', render: (r) => esc(r.recurring) }, { label: 'One-off', render: (r) => esc(r.one_off) }
-      ], rows: recurring.by_weekday || [], emptyTitle: 'No requests in range', emptyMessage: 'Requests in the selected range appear here.' })}</div>
-    </section>
-    <section class="card"><div class="card-header"><div><h2>Machine utilization by time window</h2><p>Occupied slots / available slots, for active machines.</p></div></div>
-      ${renderTable({ columns: [
-        { label: 'Window start', render: (r) => esc(r.window_start) }, { label: 'Available slots', render: (r) => esc(r.available_slots) },
-        { label: 'Occupied slots', render: (r) => esc(r.occupied_slots) }, { label: 'Utilization', render: (r) => esc(`${r.rate}%`) }
-      ], rows: ins.machine_windows || [], emptyTitle: 'No slots in range', emptyMessage: 'Machine slots are generated for operating days.' })}
-    </section>
-  </div>`;
+  await loadAll();
+  render();
 }
 
 async function renderAuditLogs(container, api) {
@@ -766,7 +1033,7 @@ async function renderAuditLogs(container, api) {
   function render() {
     const visible = filtered();
     container.innerHTML = `
-      ${renderSectionHeader({ eyebrow: 'Super Administrator', title: 'Audit Logs', subtitle: 'Comprehensive, filterable and protected. Ordinary users cannot modify audit logs.', actions: `<button type="button" class="btn btn-secondary" data-print-audit>Print / PDF</button><button type="button" class="btn btn-secondary" data-csv-audit>Download CSV</button>` })}
+      ${renderSectionHeader({ eyebrow: 'Administrator', title: 'Audit Logs', subtitle: 'Protected, filterable record of system activity. Ordinary users cannot edit it.', actions: `<button type="button" class="btn btn-secondary" data-print-audit>Print / PDF</button><button type="button" class="btn btn-secondary" data-csv-audit>Download CSV</button>` })}
       <div class="panel-stack">
         <section class="card">
           <div class="toolbar">
@@ -776,7 +1043,7 @@ async function renderAuditLogs(container, api) {
             <div class="form-field"><label for="audit-start">Start date</label><input id="audit-start" type="date" value="${esc(state.start)}" /></div>
             <div class="form-field"><label for="audit-end">End date</label><input id="audit-end" type="date" value="${esc(state.end)}" /></div>
           </div>
-          <p class="muted">${visible.length} of ${rows.length} loaded audit records.</p>
+          <p class="muted">Showing ${visible.length} entr${visible.length === 1 ? 'y' : 'ies'}. Audit logs are read-only.</p>
           ${renderTable({
             columns: [
               { label: 'Timestamp', render: (r) => esc(formatDateTime(r.created_at)) },
@@ -785,7 +1052,6 @@ async function renderAuditLogs(container, api) {
               { label: 'Record', render: (r) => esc(r.affected_record_id || '—') },
               { label: 'Actor', render: (r) => `${esc(r.actor_name || '—')}<small class="field-hint">${esc(r.actor_email || '')} · ${esc(r.actor_role || '')}</small>` },
               { label: 'Severity', render: (r) => badge(r.severity) },
-              { label: 'Details', render: (r) => `<div class="audit-detail">${esc(JSON.stringify(r.details || {}))}</div>` }
             ],
             rows: visible,
             emptyTitle: 'No audit logs match',
@@ -793,7 +1059,7 @@ async function renderAuditLogs(container, api) {
           })}
         </section>
       </div>`;
-    $('#audit-search', container)?.addEventListener('input', (event) => { state.search = event.target.value; render(); });
+    $('#audit-search', container)?.addEventListener('input', (event) => { state.search = event.target.value; keepSearchFocus(container, render); });
     $('#audit-module', container)?.addEventListener('change', (event) => { state.module = event.target.value; render(); });
     $('#audit-severity', container)?.addEventListener('change', (event) => { state.severity = event.target.value; render(); });
     $('#audit-start', container)?.addEventListener('change', (event) => { state.start = event.target.value; render(); });
@@ -806,7 +1072,7 @@ async function renderAuditLogs(container, api) {
 
 async function init() {
   const context = await guardRole('super_admin');
-  if (!context.staffId) throw new Error('No active Super Administrator record was found for this account.');
+  if (!context.staffId) throw new Error('No active Administrator record was found for this account.');
   await setupPanel({
     role: 'super_admin',
     context,
@@ -826,6 +1092,6 @@ async function init() {
 
 init().catch((error) => {
   const app = $('#app');
-  if (app) app.innerHTML = `<div class="state-card state-error" style="margin:2rem"><span class="state-icon">!</span><h3>Unable to open Super Administrator Panel</h3><p>${esc(error.message)}</p><a class="btn btn-primary" href="/public/auth.html?mode=login">Go to Log In</a></div>`;
+  if (app) app.innerHTML = `<div class="state-card state-error" style="margin:2rem"><span class="state-icon">!</span><h3>Unable to open Administrator Panel</h3><p>${esc(error.message)}</p><a class="btn btn-primary" href="/public/auth.html?mode=login">Go to Log In</a></div>`;
   console.error(error);
 });

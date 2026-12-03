@@ -133,7 +133,7 @@ export async function setupPanel({ role, context: initialContext, sidebar = [], 
   const root = $('#app');
   if (!root) throw new Error('Panel mount point #app was not found.');
   let context = initialContext;
-  const roleTitle = role === 'super_admin' ? 'Super Administrator' : role === 'staff' ? 'Staff' : 'Patient';
+  const roleTitle = role === 'super_admin' ? 'Administrator' : role === 'staff' ? 'Staff' : 'Patient';
   const sidebarLinks = sidebar.map((item) => `<a class="sidebar-link" href="#${esc(item.id)}" data-section="${esc(item.id)}"><span class="sidebar-icon" aria-hidden="true">${SECTION_ICONS[item.id] || esc(item.icon || '•')}</span><span>${esc(item.label)}</span></a>`).join('');
   root.innerHTML = `<div class="app-shell">
     <aside class="sidebar" id="sidebar" aria-label="Primary navigation">
@@ -147,7 +147,7 @@ export async function setupPanel({ role, context: initialContext, sidebar = [], 
       <header class="app-header">
         <button type="button" class="icon-btn mobile-menu" id="mobile-menu" aria-label="Open navigation" aria-expanded="false">☰</button>
         <a class="header-logo" href="/public/index.html" aria-label="Reliance Dialysis Center home"><img src="/assets/images/reliance-logo.png" alt="Reliance Dialysis Center Inc." /></a>
-        <div class="header-title"><span>${esc(role === 'super_admin' ? 'Super Administrator' : role === 'staff' ? 'Staff Panel' : 'Patient Panel')}</span></div>
+        <div class="header-title"><span>${esc(role === 'super_admin' ? 'Administrator' : role === 'staff' ? 'Staff Panel' : 'Patient Panel')}</span></div>
         <div class="header-actions">
           <div class="notification-wrap">
             <button type="button" class="icon-btn notification-button" id="notification-button" aria-label="Notifications" aria-expanded="false">${BELL_SVG}<span class="notification-badge" id="notification-badge" hidden>0</span></button>

@@ -81,7 +81,7 @@ Deno.serve(async (req: Request) => {
     await rest('POST', 'audit_logs', {
       user_id: caller.id,
       actor_email: caller.email ?? null,
-      actor_name: caller.user_metadata?.full_name ?? caller.email?.split('@')[0] ?? 'Super Administrator',
+      actor_name: caller.user_metadata?.full_name ?? caller.email?.split('@')[0] ?? 'Administrator',
       actor_role: 'super_admin',
       activity,
       affected_module: module,
@@ -101,7 +101,7 @@ Deno.serve(async (req: Request) => {
     const staffRows = await rest('GET', `staff?user_id=eq.${caller.id}&select=staff_id,full_name,email,role,account_status,permissions`);
     const callerStaff = Array.isArray(staffRows) ? staffRows[0] : null;
     if (!callerStaff || callerStaff.role !== 'super_admin' || callerStaff.account_status !== 'Active') {
-      return json({ error: 'Active Super Administrator authorization required.' }, 403);
+      return json({ error: 'Active Administrator authorization required.' }, 403);
     }
 
     const body = await req.json();
@@ -187,7 +187,7 @@ Deno.serve(async (req: Request) => {
       const userId = required(body.user_id, 'User ID');
       const status = required(body.status, 'Status');
       if (!['Active', 'Inactive'].includes(status)) throw new Error('Status must be Active or Inactive.');
-      if (userId === caller.id && status === 'Inactive') throw new Error('You cannot deactivate your own active Super Administrator account.');
+      if (userId === caller.id && status === 'Inactive') throw new Error('You cannot deactivate your own active Administrator account.');
       await setAuthBan(userId, status);
       const now = new Date().toISOString();
       const statusPayload = {
@@ -234,7 +234,7 @@ Deno.serve(async (req: Request) => {
       const role = required(body.role, 'Role');
       const position = typeof body.position === 'string' && body.position.trim() ? body.position.trim() : 'Dialysis Nurse';
       if (!['patient', 'staff', 'super_admin'].includes(role)) throw new Error('Invalid authorized role.');
-      if (userId === caller.id && role !== 'super_admin') throw new Error('You cannot demote your own active Super Administrator account.');
+      if (userId === caller.id && role !== 'super_admin') throw new Error('You cannot demote your own active Administrator account.');
 
       const authData = await authAdmin('GET', `users/${userId}`);
       const email = authData?.email ?? '';

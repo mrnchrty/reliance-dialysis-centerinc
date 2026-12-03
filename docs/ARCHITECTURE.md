@@ -8,7 +8,7 @@
   - `public/` — landing page and authentication.
   - `patient/` — Patient Panel.
   - `staff/` — Staff Panel.
-  - `super-admin/` — Super Administrator Panel.
+  - `super-admin/` — Administrator Panel.
   - `js/core/` — reusable Supabase client, Auth, DOM, UI, forms, calendar, charts, reports, documents, chatbot and layout helpers.
   - `js/vendor/supabase.esm.js` — local ESM bundle of `@supabase/supabase-js@2.58.0`; no UMD fallback and no CDN dependency.
 
@@ -48,7 +48,7 @@ No extra tables are created. System configuration snapshots are stored append-on
 - Roles come from protected `STAFF` and `PATIENTS` records.
 - Patients can access only their own permitted records and released sessions.
 - Staff access is limited to authorized operational records and permissions.
-- Super administrators have system-wide access.
+- Administrators have system-wide access.
 - Sensitive writes use `SECURITY DEFINER` RPCs and the secure Edge Function.
 - Storage buckets are private; document access uses short-lived signed URLs.
 - Audit logs are append-only for ordinary users.

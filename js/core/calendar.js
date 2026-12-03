@@ -50,12 +50,12 @@ function calendarFrame({ container, date, prevLabel = 'Previous month', nextLabe
   return { grid, year, month };
 }
 
-export function renderAvailabilityCalendar({ container, monthDate: month, availability, selectedDate = '', onSelect, onMonthChange }) {
+export function renderAvailabilityCalendar({ container, monthDate: month, availability, selectedDate = '', minDate = '', onSelect, onMonthChange }) {
   const map = availabilityByDate(availability);
-  const today = manilaTodayISO();
+  const today = minDate || manilaTodayISO();
   const { grid } = calendarFrame({
     container, date: month, onMonthChange,
-    legend: '<span><i class="legend-dot available"></i> Available capacity</span><span><i class="legend-dot closed"></i> Closed / unavailable</span><span><i class="legend-dot selected"></i> Selected</span><small>Live derived capacity from MACHINE_SLOTS; Sundays are closed.</small>'
+    legend: '<span><i class="legend-dot selected"></i> Selected</span><span><i class="legend-dot closed"></i> Unavailable</span>'
   });
   const { start, end } = monthBounds(month.getUTCFullYear(), month.getUTCMonth());
   const first = parseISODate(start);
@@ -73,11 +73,11 @@ export function renderAvailabilityCalendar({ container, monthDate: month, availa
     const state = isSunday ? 'Closed' : iso < today ? 'Past' : capacity <= 0 ? 'Full' : `${capacity} slot${capacity === 1 ? '' : 's'}`;
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = `calendar-day${disabled ? ' is-disabled' : ''}${iso === selectedDate ? ' is-selected' : ''}${capacity > 0 && !disabled ? ' has-capacity' : ''}`;
+    button.className = `calendar-day${disabled ? ' is-disabled' : ''}${iso === selectedDate ? ' is-selected' : ''}`;
     button.disabled = disabled;
     button.dataset.date = iso;
     button.setAttribute('aria-label', `${formatDate(iso, true)}, ${state}`);
-    button.innerHTML = `<span class="day-number">${day}</span><span class="day-capacity">${esc(state)}</span>`;
+    button.innerHTML = `<span class="day-number">${day}</span>`;
     if (!disabled) button.addEventListener('click', () => onSelect(iso, info));
     grid.append(button);
   }
@@ -86,18 +86,19 @@ export function renderAvailabilityCalendar({ container, monthDate: month, availa
 export function renderTimeSlotPicker({ container, dateInfo, config, selectedTime = '', onSelect }) {
   const slots = dateInfo?.slots || [];
   if (!dateInfo || !slots.length) {
-    container.innerHTML = '<div class="inline-note">No configured time windows are available for this date.</div>';
+    container.innerHTML = '<div class="inline-note">No shifts are open on this date.</div>';
     return;
   }
-  container.innerHTML = `<div class="time-slot-grid">${slots.map((slot) => {
+  container.innerHTML = `<div class="shift-list">${slots.map((slot) => {
     const enabled = Boolean(slot.enabled) && Number(slot.available) > 0;
-    return `<button type="button" class="time-slot-card${selectedTime === slot.slot_id ? ' is-selected' : ''}${enabled ? '' : ' is-disabled'}" data-slot="${esc(slot.slot_id)}" ${enabled ? '' : 'disabled'}>
-      <span class="time-slot-label">${esc(slot.label || slot.slot_id)}</span>
-      <strong>${esc(slot.display || `${slot.start_time}–${slot.end_time}`)}</strong>
-      <small>${enabled ? `${esc(slot.available)} of ${esc(slot.total)} machine slots available` : 'Not available'}</small>
+    const range = String(slot.display || `${slot.start_time}–${slot.end_time}`).replace(/\s*[–—-]\s*/, ' to ');
+    const tag = !slot.enabled ? 'Not available' : enabled ? (Number(slot.available) === 1 ? 'Few left' : '') : 'Fully booked';
+    return `<button type="button" class="shift-card${selectedTime === slot.slot_id ? ' is-selected' : ''}${enabled ? '' : ' is-disabled'}" data-slot="${esc(slot.slot_id)}" ${enabled ? '' : 'disabled'}>
+      <span class="shift-title">${esc(slot.label || slot.slot_id)}</span>
+      <span class="shift-time">${esc(range)}${tag ? ` <span class="shift-tag">· ${esc(tag)}</span>` : ''}</span>
     </button>`;
   }).join('')}</div>
-  <p class="field-hint">Proposed windows are configurable: Morning 8:00 AM–11:00 AM, Midday 11:00 AM–2:00 PM, Afternoon 2:00 PM–5:00 PM. Duration and turnaround are subject to final center confirmation. Patients select a preferred time only; staff assigns machines.</p>`;
+  <p class="shift-note">This is a request. The center confirms your final schedule.</p>`;
   container.querySelectorAll('[data-slot]').forEach((button) => {
     button.addEventListener('click', () => onSelect(button.dataset.slot, slots.find((s) => s.slot_id === button.dataset.slot)));
   });
@@ -120,7 +121,9 @@ export function renderMonthCalendar({ container, monthDate: month, eventsByDate 
     button.type = 'button';
     button.className = `calendar-day compact${iso === selectedDate ? ' is-selected' : ''}${count ? ' has-events' : ''}`;
     button.dataset.date = iso;
-    button.innerHTML = `<span class="day-number">${day}</span><span class="day-capacity">${count ? `${count} request${count === 1 ? '' : 's'}` : '—'}</span>`;
+    const label = `${count} request${count === 1 ? '' : 's'}`;
+    if (count) { button.title = label; button.setAttribute('aria-label', `${day}, ${label}`); }
+    button.innerHTML = `<span class="day-number">${day}</span><span class="day-capacity">${count ? '<span class="day-dot" aria-hidden="true"></span>' : '—'}</span>`;
     button.addEventListener('click', () => onSelect(iso));
     grid.append(button);
   }

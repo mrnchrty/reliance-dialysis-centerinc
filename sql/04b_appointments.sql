@@ -140,10 +140,7 @@ BEGIN
   END IF;
   SELECT * INTO v_medical FROM public.patient_medical_profiles WHERE patient_id = v_patient.patient_id;
   IF v_medical.medical_profile_id IS NULL OR v_medical.height IS NULL OR v_medical.weight IS NULL
-     OR v_medical.blood_type IS NULL OR v_medical.diagnosis IS NULL
-     OR v_medical.allergies IS NULL OR v_medical.existing_medical_conditions IS NULL
-     OR v_medical.previous_surgeries IS NULL OR v_medical.current_medications IS NULL
-     OR v_medical.attending_nephrologist IS NULL OR v_medical.prescribed_dialysis_frequency IS NULL THEN
+     OR v_medical.blood_type IS NULL OR v_medical.diagnosis IS NULL THEN
     RAISE EXCEPTION 'Complete your medical profile before booking.';
   END IF;
 
@@ -675,7 +672,7 @@ DECLARE
   v_cfg jsonb := public.get_system_config(); v_days int[]; v_day_nums int[];
   v_day date; v_slot jsonb; v_group uuid := gen_random_uuid(); v_id uuid;
   v_generated jsonb := '[]'::jsonb; v_skipped jsonb := '[]'::jsonb;
-  v_conflict int; v_capacity int; v_patient_user uuid; v_frequency text;
+  v_conflict int; v_capacity int; v_patient_user uuid;
   v_old_days text[]; v_old_time text; v_old_history jsonb; v_changed boolean := false; v_superseded int := 0;
   v_staff uuid := public.current_staff_id();
   v_destination jsonb; v_actor jsonb := public.current_actor();
@@ -697,8 +694,8 @@ BEGIN
     RAISE EXCEPTION 'Recurring days must be configured operating days; Sundays are excluded.';
   END IF;
 
-  SELECT prescribed_dialysis_frequency, recurring_days, preferred_time, change_history
-    INTO v_frequency, v_old_days, v_old_time, v_old_history
+  SELECT recurring_days, preferred_time, change_history
+    INTO v_old_days, v_old_time, v_old_history
   FROM public.patient_medical_profiles WHERE patient_id = p_patient_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Complete the patient medical profile before generating recurring suggestions.'; END IF;
 
@@ -759,8 +756,8 @@ BEGIN
       p_patient_id, v_day, p_preferred_time, (v_slot ->> 'start_time')::time, (v_slot ->> 'end_time')::time,
       'Pending', v_group, true,
       public.append_status_history('[]'::jsonb,'Pending','Recurring Appointment Suggestion Generated',
-        format('Staff-verified recurring suggestion. Prescribed frequency: %s. Days: %s.',
-          COALESCE(v_frequency,'Not recorded'), array_to_string(p_recurring_days,', ')),
+        format('Staff-verified recurring suggestion. Days: %s.',
+          array_to_string(p_recurring_days,', ')),
         jsonb_build_object('recurrence_group_id',v_group,'preferred_time',p_preferred_time)),
       'New', auth.uid()
     ) RETURNING appointment_id INTO v_id;
@@ -778,7 +775,7 @@ BEGIN
   VALUES (auth.uid(), v_actor ->> 'email', v_actor ->> 'name', v_actor ->> 'role',
     'Recurring Schedule Verified and Requests Generated', 'Appointments', v_group::text,
     jsonb_build_object('patient_id',p_patient_id,'days',p_recurring_days,'preferred_time',p_preferred_time,
-      'prescribed_frequency',v_frequency,'schedule_changed',v_changed,'superseded',v_superseded,
+      'schedule_changed',v_changed,'superseded',v_superseded,
       'generated',v_generated,'skipped',v_skipped));
   RETURN jsonb_build_object('success',true,'recurrence_group_id',v_group,'generated',v_generated,'skipped',v_skipped,
     'schedule_changed',v_changed,'superseded',v_superseded,

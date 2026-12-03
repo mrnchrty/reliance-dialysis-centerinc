@@ -28,7 +28,7 @@ The smoke test verifies:
 ### Authentication
 
 - Patient registration creates a Supabase Auth user and a `PATIENTS` row.
-- Login redirects by protected role: patient → `/patient/`, staff → `/staff/`, super administrator → `/super-admin/`.
+- Login redirects by protected role: patient → `/patient/`, staff → `/staff/`, administrator → `/super-admin/`.
 - Forgot password sends a Supabase Auth reset link.
 - Reset password updates the Auth password and returns to login.
 
@@ -51,7 +51,7 @@ The smoke test verifies:
 - Machine management prevents duplicate codes and unavailable assignments through database safeguards.
 - Patient Record supports authorized medical file upload, document release and session release.
 
-### Super Administrator Panel
+### Administrator Panel
 
 - Sidebar shows only Dashboard, User Management, Staff Management and Roles, System Configuration, Machine and Schedule Configuration, Analytics and Reports and Audit Logs.
 - User activation/deactivation and role assignment use protected records and the secure Edge Function.

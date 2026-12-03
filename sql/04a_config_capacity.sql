@@ -15,7 +15,7 @@ AS $$
       jsonb_build_object('id','Midday','label','Midday','display','11:00 AM – 2:00 PM','start_time','11:00','end_time','14:00','capacity_per_machine',1),
       jsonb_build_object('id','Afternoon','label','Afternoon','display','2:00 PM – 5:00 PM','start_time','14:00','end_time','17:00','capacity_per_machine',1)
     ),
-    'required_document_types', jsonb_build_array('Nephrologist''s Endorsement','Medical Abstract','Latest Laboratory Results','Valid Identification'),
+    'required_document_types', jsonb_build_array('Nephrologist''s Endorsement','Valid Identification'),
     'patients_per_machine_per_day', 3,
     'require_staff_machine_assignment', true,
     'require_verified_documents_for_confirmation', true,
@@ -135,7 +135,7 @@ AS $$
 DECLARE v_config jsonb; v_machine uuid; v_actor jsonb := public.current_actor();
 BEGIN
   IF NOT public.is_super_admin() THEN
-    RAISE EXCEPTION 'Unauthorized: only an active Super Administrator can update system configuration.';
+    RAISE EXCEPTION 'Unauthorized: only an active Administrator can update system configuration.';
   END IF;
   PERFORM public.validate_system_config(p_config);
   v_config := p_config || jsonb_build_object(

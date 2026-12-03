@@ -15,7 +15,7 @@ AS $$
       jsonb_build_object('id','Midday','label','Midday','display','11:00 AM – 2:00 PM','start_time','11:00','end_time','14:00','capacity_per_machine',1),
       jsonb_build_object('id','Afternoon','label','Afternoon','display','2:00 PM – 5:00 PM','start_time','14:00','end_time','17:00','capacity_per_machine',1)
     ),
-    'required_document_types', jsonb_build_array('Nephrologist''s Endorsement','Medical Abstract','Latest Laboratory Results','Valid Identification'),
+    'required_document_types', jsonb_build_array('Nephrologist''s Endorsement','Valid Identification'),
     'patients_per_machine_per_day', 3,
     'require_staff_machine_assignment', true,
     'require_verified_documents_for_confirmation', true,
@@ -135,7 +135,7 @@ AS $$
 DECLARE v_config jsonb; v_machine uuid; v_actor jsonb := public.current_actor();
 BEGIN
   IF NOT public.is_super_admin() THEN
-    RAISE EXCEPTION 'Unauthorized: only an active Super Administrator can update system configuration.';
+    RAISE EXCEPTION 'Unauthorized: only an active Administrator can update system configuration.';
   END IF;
   PERFORM public.validate_system_config(p_config);
   v_config := p_config || jsonb_build_object(
@@ -493,10 +493,7 @@ BEGIN
   END IF;
   SELECT * INTO v_medical FROM public.patient_medical_profiles WHERE patient_id = v_patient.patient_id;
   IF v_medical.medical_profile_id IS NULL OR v_medical.height IS NULL OR v_medical.weight IS NULL
-     OR v_medical.blood_type IS NULL OR v_medical.diagnosis IS NULL
-     OR v_medical.allergies IS NULL OR v_medical.existing_medical_conditions IS NULL
-     OR v_medical.previous_surgeries IS NULL OR v_medical.current_medications IS NULL
-     OR v_medical.attending_nephrologist IS NULL OR v_medical.prescribed_dialysis_frequency IS NULL THEN
+     OR v_medical.blood_type IS NULL OR v_medical.diagnosis IS NULL THEN
     RAISE EXCEPTION 'Complete your medical profile before booking.';
   END IF;
 
@@ -806,6 +803,65 @@ BEGIN
   RETURN jsonb_build_object('success',true,'status','Pending','new_date',p_new_date,'new_time',p_new_time);
 END $$;
 
+-- Patient changes the date and shift of an unconfirmed request directly (no staff review).
+-- Confirmed appointments keep the staff-reviewed reschedule (request_reschedule).
+CREATE OR REPLACE FUNCTION public.change_request_date(
+  p_appointment_id uuid, p_new_date date, p_new_time text
+) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public'
+AS $$
+DECLARE v_appt public.appointments%ROWTYPE; v_cfg jsonb := public.get_system_config(); v_slot jsonb;
+        v_actor jsonb := public.current_actor();
+BEGIN
+  IF public.is_active_staff() THEN RAISE EXCEPTION 'Use the staff workflow for operational changes.'; END IF;
+  SELECT * INTO v_appt FROM public.appointments
+  WHERE appointment_id = p_appointment_id AND patient_id = public.current_patient_id() FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Appointment not found.'; END IF;
+  IF v_appt.is_cancelled OR v_appt.appointment_status NOT IN ('Pending','Under Review') THEN
+    RAISE EXCEPTION 'Only an unconfirmed request can change its date. Request a reschedule instead.';
+  END IF;
+  IF v_appt.reschedule_requested THEN RAISE EXCEPTION 'A rescheduling request is already awaiting staff review.'; END IF;
+  IF v_appt.requested_date = p_new_date AND v_appt.requested_time = p_new_time THEN
+    RAISE EXCEPTION 'Choose a different date or shift.';
+  END IF;
+  PERFORM public.assert_booking_date(p_new_date, p_new_time);
+  v_slot := public.config_slot(p_new_time);
+  PERFORM public.lock_schedule_slot(p_new_date, p_new_time);
+  PERFORM public.internal_ensure_capacity(p_new_date, p_new_date);
+  IF public.slot_remaining_capacity(p_new_date, p_new_time) <= 0 THEN
+    RAISE EXCEPTION 'The selected date and time no longer have available capacity.';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.appointments
+    WHERE patient_id = v_appt.patient_id AND requested_date = p_new_date AND requested_time = p_new_time
+      AND is_cancelled = false AND appointment_status IN ('Pending','Under Review','Confirmed')
+      AND appointment_id <> p_appointment_id
+  ) THEN
+    RAISE EXCEPTION 'You already have an active appointment request for this date and time.';
+  END IF;
+
+  UPDATE public.appointments SET
+    original_details = CASE WHEN original_details = '{}'::jsonb THEN public.appointment_snapshot(p_appointment_id) ELSE original_details END,
+    requested_date = p_new_date,
+    requested_time = p_new_time,
+    requested_start_time = (v_slot ->> 'start_time')::time,
+    requested_end_time = (v_slot ->> 'end_time')::time,
+    status_history = public.append_status_history(status_history, v_appt.appointment_status, 'Date Changed',
+      'Patient changed the requested date and shift.',
+      jsonb_build_object('previous_date',v_appt.requested_date,'previous_time',v_appt.requested_time,'new_date',p_new_date,'new_time',p_new_time))
+  WHERE appointment_id = p_appointment_id;
+
+  PERFORM public.notify_all_staff('Requested Date Changed',
+    format('Patient moved request %s to %s (%s).', left(p_appointment_id::text,8), to_char(p_new_date,'Mon DD, YYYY'), v_slot ->> 'display'),
+    'Appointment Update', p_appointment_id,
+    jsonb_build_object('panel','staff','section','appointment-management','appointment_id',p_appointment_id));
+
+  INSERT INTO public.audit_logs (user_id, actor_email, actor_name, actor_role, activity, affected_module, affected_record_id, details)
+  VALUES (auth.uid(), v_actor ->> 'email', v_actor ->> 'name', v_actor ->> 'role',
+    'Requested Date Changed', 'Appointments', p_appointment_id::text,
+    jsonb_build_object('previous_date',v_appt.requested_date,'previous_time',v_appt.requested_time,'new_date',p_new_date,'new_time',p_new_time));
+  RETURN jsonb_build_object('success',true,'status',v_appt.appointment_status,'new_date',p_new_date,'new_time',p_new_time);
+END $$;
+
 CREATE OR REPLACE FUNCTION public.process_reschedule_request(
   p_appointment_id uuid, p_action text, p_machine_id uuid DEFAULT NULL,
   p_remarks text DEFAULT NULL, p_new_date date DEFAULT NULL, p_new_time text DEFAULT NULL
@@ -1000,7 +1056,7 @@ DECLARE
   v_cfg jsonb := public.get_system_config(); v_days int[]; v_day_nums int[];
   v_day date; v_slot jsonb; v_group uuid := gen_random_uuid(); v_id uuid;
   v_generated jsonb := '[]'::jsonb; v_skipped jsonb := '[]'::jsonb;
-  v_conflict int; v_capacity int; v_patient_user uuid; v_frequency text;
+  v_conflict int; v_capacity int; v_patient_user uuid;
   v_destination jsonb; v_actor jsonb := public.current_actor();
 BEGIN
   IF NOT public.has_staff_permission('manage_appointments') THEN RAISE EXCEPTION 'Unauthorized: staff access required.'; END IF;
@@ -1019,7 +1075,7 @@ BEGIN
     RAISE EXCEPTION 'Recurring days must be configured operating days; Sundays are excluded.';
   END IF;
 
-  SELECT prescribed_dialysis_frequency INTO v_frequency
+  PERFORM 1
   FROM public.patient_medical_profiles WHERE patient_id = p_patient_id;
   IF NOT FOUND THEN RAISE EXCEPTION 'Complete the patient medical profile before generating recurring suggestions.'; END IF;
 
@@ -1053,8 +1109,7 @@ BEGIN
       p_patient_id, v_day, p_preferred_time, (v_slot ->> 'start_time')::time, (v_slot ->> 'end_time')::time,
       'Pending', v_group, true,
       public.append_status_history('[]'::jsonb,'Pending','Recurring Appointment Suggestion Generated',
-        format('Staff-reviewed recurring suggestion. Prescribed frequency: %s. Days: %s.',
-          COALESCE(v_frequency,'Not recorded'), array_to_string(p_recurring_days,', ')),
+        format('Staff-reviewed recurring suggestion. Days: %s.', array_to_string(p_recurring_days,', ')),
         jsonb_build_object('recurrence_group_id',v_group,'preferred_time',p_preferred_time)),
       'New', auth.uid()
     ) RETURNING appointment_id INTO v_id;
@@ -1072,7 +1127,7 @@ BEGIN
   VALUES (auth.uid(), v_actor ->> 'email', v_actor ->> 'name', v_actor ->> 'role',
     'Recurring Appointment Suggestions Generated', 'Appointments', v_group::text,
     jsonb_build_object('patient_id',p_patient_id,'days',p_recurring_days,'preferred_time',p_preferred_time,
-      'prescribed_frequency',v_frequency,'generated',v_generated,'skipped',v_skipped));
+      'generated',v_generated,'skipped',v_skipped));
   RETURN jsonb_build_object('success',true,'recurrence_group_id',v_group,'generated',v_generated,'skipped',v_skipped,
     'note','These are Pending requests. Staff must still verify documents and assign machines before confirmation.');
 END $$;
@@ -1087,6 +1142,7 @@ BEGIN
     'assign_machine_and_confirm_appointment(uuid,uuid,date,time without time zone,time without time zone,text,text)',
     'request_document_correction(uuid,text,text)',
     'request_reschedule(uuid,date,text,text)',
+    'change_request_date(uuid,date,text)',
     'process_reschedule_request(uuid,text,uuid,text,date,text)',
     'request_cancellation(uuid,text)',
     'process_cancellation_request(uuid,text,text)',
@@ -1586,10 +1642,10 @@ CREATE OR REPLACE FUNCTION public.admin_set_account_status(
 AS $$
 DECLARE v_email text; v_actor jsonb := public.current_actor(); v_role text;
 BEGIN
-  IF NOT public.is_super_admin() THEN RAISE EXCEPTION 'Unauthorized: active Super Administrator required.'; END IF;
+  IF NOT public.is_super_admin() THEN RAISE EXCEPTION 'Unauthorized: active Administrator required.'; END IF;
   IF p_status NOT IN ('Active','Inactive') THEN RAISE EXCEPTION 'Status must be Active or Inactive.'; END IF;
   IF p_target_user_id = auth.uid() AND p_status = 'Inactive' THEN
-    RAISE EXCEPTION 'You cannot deactivate your own active Super Administrator account.';
+    RAISE EXCEPTION 'You cannot deactivate your own active Administrator account.';
   END IF;
   SELECT email INTO v_email FROM auth.users WHERE id = p_target_user_id;
   IF v_email IS NULL THEN RAISE EXCEPTION 'User account not found.'; END IF;
@@ -1625,9 +1681,9 @@ CREATE OR REPLACE FUNCTION public.admin_assign_user_role(
 AS $$
 DECLARE v_email text; v_name text; v_contact text; v_actor jsonb := public.current_actor();
 BEGIN
-  IF NOT public.is_super_admin() THEN RAISE EXCEPTION 'Unauthorized: active Super Administrator required.'; END IF;
+  IF NOT public.is_super_admin() THEN RAISE EXCEPTION 'Unauthorized: active Administrator required.'; END IF;
   IF p_target_user_id = auth.uid() AND p_new_role <> 'super_admin' THEN
-    RAISE EXCEPTION 'You cannot demote your own active Super Administrator account.';
+    RAISE EXCEPTION 'You cannot demote your own active Administrator account.';
   END IF;
   IF p_new_role NOT IN ('patient','staff','super_admin') THEN RAISE EXCEPTION 'Invalid authorized role.'; END IF;
   SELECT email, COALESCE(raw_user_meta_data ->> 'full_name', split_part(email,'@',1)) INTO v_email, v_name
@@ -1690,7 +1746,7 @@ DECLARE
   v_gran text; v_result jsonb; v_total_slots int; v_occupied_slots int;
   v_attended int; v_no_show int;
 BEGIN
-  IF NOT public.is_super_admin() THEN RAISE EXCEPTION 'Unauthorized: active Super Administrator required.'; END IF;
+  IF NOT public.is_super_admin() THEN RAISE EXCEPTION 'Unauthorized: active Administrator required.'; END IF;
   IF p_start_date IS NULL OR p_end_date IS NULL OR p_end_date < p_start_date OR p_end_date - p_start_date > 366 THEN
     RAISE EXCEPTION 'Select a valid date range of up to 366 days.';
   END IF;
@@ -1805,7 +1861,7 @@ RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'publi
 AS $$
 DECLARE v_result jsonb;
 BEGIN
-  IF NOT public.is_super_admin() THEN RAISE EXCEPTION 'Unauthorized: active Super Administrator required.'; END IF;
+  IF NOT public.is_super_admin() THEN RAISE EXCEPTION 'Unauthorized: active Administrator required.'; END IF;
   SELECT jsonb_build_object(
     'total_patients', (SELECT count(*)::int FROM public.patients),
     'active_staff', (SELECT count(*)::int FROM public.staff WHERE account_status='Active'),

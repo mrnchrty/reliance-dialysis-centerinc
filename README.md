@@ -1,13 +1,13 @@
 # Reliance Dialysis Center Inc.
 
-A production-oriented, Supabase-backed web application for **Reliance Dialysis Center Inc., Mabini, Batangas**. It includes a public landing page, Patient Panel, Staff Panel and Super Administrator Panel using one centralized Supabase project for Auth, PostgreSQL, Storage, RLS and Edge Functions.
+A production-oriented, Supabase-backed web application for **Reliance Dialysis Center Inc., Mabini, Batangas**. It includes a public landing page, Patient Panel, Staff Panel and Administrator Panel using one centralized Supabase project for Auth, PostgreSQL, Storage, RLS and Edge Functions.
 
 ## What is included
 
 - Public landing page with Home, About, Mission and Vision, Services, How to Book, Log In and Book Your Appointment Now.
 - Patient Panel with exactly: Dashboard, Book Appointment, My Records.
 - Staff Panel with exactly: Dashboard, Appointment Management, Machine Management, Patient Record.
-- Super Administrator Panel with exactly: Dashboard, User Management, Staff Management and Roles, System Configuration, Machine and Schedule Configuration, Analytics and Reports, Audit Logs.
+- Administrator Panel with exactly: Dashboard, User Management, Staff Management and Roles, System Configuration, Machine and Schedule Configuration, Analytics and Reports, Audit Logs.
 - Supabase Auth registration, login, logout, forgot/reset password, session persistence and role redirect.
 - Five-step patient booking sequence: Complete Profile → Select Appointment Date → Select Preferred Time → Submit Required Documents → Review and Submit.
 - Private document uploads, staff verification, appointment tracking, rescheduling/cancellation requests, recurring suggestions, dialysis session recording, record release, notifications with deep links, analytics, reports and audit logs.
@@ -27,13 +27,13 @@ A production-oriented, Supabase-backed web application for **Reliance Dialysis C
 public/                 Landing page and authentication pages
 patient/                Patient Panel shell
 staff/                  Staff Panel shell
-super-admin/            Super Administrator Panel shell
+super-admin/            Administrator Panel shell
 css/                    Shared base, landing, panel and auth styles
 js/core/                Reusable Supabase/Auth/DOM/UI/forms/calendar/charts/reports modules
 js/public/              Landing and auth page modules
 js/patient/             Patient Panel module
 js/staff/               Staff Panel module
-js/super-admin/         Super Administrator Panel module
+js/super-admin/         Administrator Panel module
 js/vendor/              Local ESM Supabase client bundle and license
 api/config.js           Vercel runtime config endpoint
 server.mjs              Local preview server with /api/config

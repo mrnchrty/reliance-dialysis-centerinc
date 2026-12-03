@@ -8,7 +8,7 @@
 -- The supplied reference states ten dialysis machines, but the project brief
 -- requires the actual operational machine count to remain subject to center
 -- confirmation. Therefore no machines are inserted here. Register confirmed
--- machines through Super Administrator → Machine and Schedule Configuration.
+-- machines through Administrator → Machine and Schedule Configuration.
 --
 -- Example only (left commented so it cannot be mistaken for production data):
 --

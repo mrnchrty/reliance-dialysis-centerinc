@@ -105,9 +105,9 @@ export async function openStaffProfileModal(context, { onSaved = null } = {}) {
     ${inputField({ name: 'full_name', label: 'Full name', value: staff.full_name || '', required: true })}
     ${inputField({ name: 'position', label: 'Position', value: staff.position || '', required: true, placeholder: 'Free text; use Other wording if needed' })}
     ${inputField({ name: 'contact_number', label: 'Contact number', value: staff.contact_number || '', required: false })}
-    ${inputField({ name: 'role', label: 'Protected role', value: staff.role === 'super_admin' ? 'Super Administrator' : 'Staff', required: false, attrs: 'readonly' })}
+    ${inputField({ name: 'role', label: 'Protected role', value: staff.role === 'super_admin' ? 'Administrator' : 'Staff', required: false, attrs: 'readonly' })}
     ${inputField({ name: 'account_status', label: 'Account status', value: staff.account_status || '', required: false, attrs: 'readonly' })}
-  </div><p class="field-hint">Role, status and permissions are protected records managed only through Super Administrator tools.</p></form>`;
+  </div><p class="field-hint">Role, status and permissions are protected records managed only through Administrator tools.</p></form>`;
   const modal = openModal({
     title: 'My Profile', subtitle: 'Only permitted personal details can be changed here.', content,
     actions: [

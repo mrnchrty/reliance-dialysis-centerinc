@@ -198,7 +198,7 @@ BEGIN
   IF NOT public.is_super_admin() AND (
     NEW.role IS DISTINCT FROM OLD.role OR NEW.account_status IS DISTINCT FROM OLD.account_status OR NEW.permissions IS DISTINCT FROM OLD.permissions
   ) THEN
-    RAISE EXCEPTION 'Only a Super Administrator can modify staff roles, status, or permissions.';
+    RAISE EXCEPTION 'Only an Administrator can modify staff roles, status, or permissions.';
   END IF;
   RETURN NEW;
 END $$;

@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Reliance Dialysis Center Inc. — Supabase-backed patient, staff and super administrator web application.",
+  "description": "Reliance Dialysis Center Inc. — Supabase-backed patient, staff and administrator web application.",
   "scripts": {
     "start": "node server.mjs",
     "test": "node tests/smoke.mjs"
